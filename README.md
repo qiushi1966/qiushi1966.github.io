@@ -1,2 +1,2 @@
 # qiushi.github.io
-我的存储仓库
+毛泽东文集
