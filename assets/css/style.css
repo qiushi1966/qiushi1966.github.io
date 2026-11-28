@@ -91,6 +91,83 @@ a{ color:inherit; text-decoration:none; }
 h1,h2,h3,h4,p,figure,blockquote,ol,ul{ margin:0; padding:0; }
 ol,ul{ list-style:none; }
 
+/* ---------- 启动预加载 ---------- */
+@keyframes splashArtIn{
+  from{ opacity:0; transform:translateY(28px) scale(.965); }
+  to{ opacity:1; transform:none; }
+}
+@keyframes splashVeil{
+  0%{ opacity:0; transform:translateY(0); }
+  35%{ opacity:.75; }
+  100%{ opacity:0; transform:translateY(-102%); }
+}
+@keyframes splashLine{
+  from{ transform:scaleX(0); }
+  to{ transform:scaleX(1); }
+}
+@keyframes splashWordIn{
+  from{ opacity:0; letter-spacing:.7em; }
+  to{ opacity:1; letter-spacing:.36em; }
+}
+.splash{
+  position:fixed; inset:0; z-index:9999;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--bg);
+  transition:opacity .9s var(--ease), visibility .9s var(--ease);
+}
+.splash.is-done{ opacity:0; visibility:hidden; pointer-events:none; }
+.splash__inner{
+  display:flex; flex-direction:column; align-items:center;
+  width:min(86vw, 340px);
+}
+.splash__art{
+  position:relative;
+  width:min(62vw, 240px);
+  aspect-ratio:1/1;
+  animation:splashArtIn 1.1s var(--ease) both;
+}
+.splash__img{
+  width:100%; height:100%;
+  object-fit:contain;
+  filter:grayscale(1) contrast(1.05);
+}
+[data-theme="dark"] .splash__img{ filter:grayscale(1) contrast(1.05) invert(.88); }
+.splash__veil{
+  position:absolute; inset:0;
+  background:linear-gradient(to bottom, transparent 0%, var(--bg) 82%, var(--bg) 100%);
+  pointer-events:none;
+  animation:splashVeil 2.2s var(--ease) both;
+}
+.splash__title{
+  margin-top:26px;
+  font-size:clamp(20px, 5vw, 26px);
+  font-weight:700;
+  letter-spacing:.36em;
+  text-indent:.36em;
+  animation:splashWordIn 1.3s var(--ease) .25s both;
+}
+.splash__sub{
+  margin-top:8px;
+  font-size:11px; letter-spacing:.28em; text-indent:.28em;
+  color:var(--fg-3);
+  animation:splashArtIn 1s var(--ease) .5s both;
+}
+.splash__bar{
+  margin-top:32px; width:100%; height:1px;
+  background:var(--line); overflow:hidden;
+}
+.splash__bar i{
+  display:block; height:100%; width:0;
+  background:var(--fg);
+  transform-origin:left;
+  transition:width .25s var(--ease);
+}
+.splash__pct{
+  margin-top:10px;
+  font-size:10px; letter-spacing:.2em;
+  color:var(--fg-3); font-variant-numeric:tabular-nums;
+}
+
 /* ---------- 阅读进度 ---------- */
 .progress{
   position:fixed; top:0; left:0; right:0;
