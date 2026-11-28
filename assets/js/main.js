@@ -495,4 +495,55 @@
     }, { passive: true });
   }
 
+  /* ---------- 启动预加载：提前加载全页图片 ---------- */
+  var splash = doc.getElementById('splash');
+  var splashBar = doc.getElementById('splashBar');
+  var splashPct = doc.getElementById('splashPct');
+
+  if (splash) {
+    var imgNodes = Array.prototype.slice.call(doc.querySelectorAll('img'));
+    var urls = [];
+    imgNodes.forEach(function (img) {
+      var src = img.getAttribute('src');
+      if (src && urls.indexOf(src) === -1) urls.push(src);
+    });
+
+    var total = urls.length;
+    var loaded = 0;
+    var dismissed = false;
+    var START = Date.now();
+    var MIN_SHOW = 1400;
+
+    function setProgress(pct) {
+      if (splashBar) splashBar.style.width = pct + '%';
+      if (splashPct) splashPct.textContent = pct + '%';
+    }
+
+    function dismiss() {
+      if (dismissed) return;
+      dismissed = true;
+      var wait = Math.max(0, MIN_SHOW - (Date.now() - START));
+      window.setTimeout(function () {
+        setProgress(100);
+        splash.classList.add('is-done');
+      }, wait);
+    }
+
+    if (total === 0) {
+      dismiss();
+    } else {
+      urls.forEach(function (url) {
+        var pre = new Image();
+        pre.onload = pre.onerror = function () {
+          loaded++;
+          setProgress(Math.round(loaded / total * 100));
+          if (loaded >= total) dismiss();
+        };
+        pre.src = url;
+      });
+      /* 兜底：10 秒后无论如何放行，避免个别图片卡住 */
+      window.setTimeout(dismiss, 10000);
+    }
+  }
+
 })();
