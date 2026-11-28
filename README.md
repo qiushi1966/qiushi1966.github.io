@@ -1,4 +1,4 @@
-# qiushi.github.io
+# qiushi1966.github.io
 
 静态网站，GitHub Pages 托管。
 
@@ -25,4 +25,4 @@
 
 推送到 `main` 分支后，GitHub Pages 自动部署，通常需要 1–2 分钟。
 
-线上地址：https://2559287634.github.io/qiushi.github.io/
+线上地址：https://qiushi1966.github.io/
