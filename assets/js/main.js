@@ -159,8 +159,8 @@
   if (!audio) return;
 
   var TRACKS = [
-    { src: 'assets/audio/qiansixi.mp3', name: '牵丝戏', sub: '纯 音 乐 · 一' },
-    { src: 'assets/audio/pipaxing.mp3', name: '琵琶行', sub: '纯 音 乐 · 二' }
+    { src: 'assets/audio/qiansixi.m4a', name: '牵丝戏', sub: '纯 音 乐 · 一' },
+    { src: 'assets/audio/pipaxing.m4a', name: '琵琶行', sub: '纯 音 乐 · 二' }
   ];
   var current = 0;
   var userPaused = false;
