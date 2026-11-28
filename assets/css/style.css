@@ -945,6 +945,8 @@ ol,ul{ list-style:none; }
 .tl__figure--tall img{ aspect-ratio:3/4; }
 .tl__figure--square{ max-width:520px; }
 .tl__figure--square img{ aspect-ratio:1/1; }
+.tl__figure--natural{ max-width:720px; }
+.tl__figure--natural img{ aspect-ratio:auto; height:auto; object-fit:contain; }
 @media (max-width:720px){
   .tl__figure--tall{ max-width:100%; }
   .tl__figure--tall img{ aspect-ratio:4/5; }
