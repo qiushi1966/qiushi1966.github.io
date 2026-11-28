@@ -231,9 +231,17 @@
 
   audio.volume = 0.55;
 
-  var autoplayPromise = audio.play();
-  if (autoplayPromise && autoplayPromise.catch) {
-    autoplayPromise.catch(function () { armAutoplay(); });
+  // 延后自动播放：优先让首屏 HTML 与图片占用带宽，避免音乐抢占
+  function tryAutoplay() {
+    var autoplayPromise = audio.play();
+    if (autoplayPromise && autoplayPromise.catch) {
+      autoplayPromise.catch(function () { armAutoplay(); });
+    }
+  }
+  if (doc.readyState === 'complete') {
+    setTimeout(tryAutoplay, 1200);
+  } else {
+    window.addEventListener('load', function () { setTimeout(tryAutoplay, 1200); });
   }
 
   if (playBtn) playBtn.addEventListener('click', function () { if (audio.paused) play(); else { userPaused = true; audio.pause(); } });
