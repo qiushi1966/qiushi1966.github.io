@@ -775,6 +775,36 @@ ol,ul{ list-style:none; }
   opacity:.6;
 }
 
+/* 影像画廊：瀑布流排版，卡片高度贴合图片原始比例，不留空白框 */
+.gallery .grid{
+  display:block;
+  column-count:3;
+  column-gap:clamp(10px,1.3vw,16px);
+}
+.gallery .ph{
+  break-inside:avoid;
+  -webkit-column-break-inside:avoid;
+  page-break-inside:avoid;
+  margin:0 0 clamp(10px,1.3vw,16px);
+  width:100%;
+}
+.gallery .ph__box,
+.gallery .ph--tall .ph__box,
+.gallery .ph--wide .ph__box{
+  aspect-ratio:auto;
+}
+.gallery .ph img{
+  height:auto;
+  object-fit:contain;
+}
+.gallery .ph--wide{ grid-column:auto; }
+@media (max-width:900px){
+  .gallery .grid{ column-count:2; }
+}
+@media (max-width:600px){
+  .gallery .grid{ column-count:1; }
+}
+
 .ph__empty{
   position:absolute; inset:0;
   display:flex; flex-direction:column;
