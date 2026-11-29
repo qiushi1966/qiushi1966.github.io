@@ -787,6 +787,10 @@ ol,ul{ list-style:none; }
   page-break-inside:avoid;
   margin:0 0 clamp(10px,1.3vw,16px);
   width:100%;
+  /* 卡片数量多，取消毛玻璃实时模糊，滚动更顺 */
+  background:var(--bg-3);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
 }
 .gallery .ph__box,
 .gallery .ph--tall .ph__box,
