@@ -111,6 +111,39 @@
     items.forEach(function (el) { io.observe(el); });
   }
 
+  /* ---------- 影像区预热：提前解码，滚动不卡、不重现 ---------- */
+  (function () {
+    var pics = doc.querySelectorAll('#gallery img, #portraits img');
+    if (!pics.length) return;
+
+    var queue = Array.prototype.slice.call(pics);
+
+    function idle(fn) {
+      if (window.requestIdleCallback) {
+        window.requestIdleCallback(fn, { timeout: 2000 });
+      } else {
+        window.setTimeout(fn, 600);
+      }
+    }
+
+    function step() {
+      var el = queue.shift();
+      if (!el) return;
+      if (el.decode) {
+        el.decode().then(step, step);
+      } else {
+        step();
+      }
+    }
+
+    function boot() {
+      idle(function () { idle(step); });
+    }
+
+    if (doc.readyState === 'complete') boot();
+    else window.addEventListener('load', boot);
+  })();
+
   /* ---------- 首屏视差 ---------- */
   if (window.matchMedia('(min-width: 981px)').matches &&
       !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
