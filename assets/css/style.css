@@ -787,6 +787,14 @@ ol,ul{ list-style:none; }
   -webkit-backdrop-filter:blur(14px) saturate(160%);
   backdrop-filter:blur(14px) saturate(160%);
 }
+
+/* 油画肖像 · 四幅并排，保持原始比例不裁切 */
+.portraits__grid{ grid-template-columns:repeat(4,1fr); }
+.portraits__grid .ph__box{ aspect-ratio:auto; background:var(--bg-3); }
+.portraits__grid .ph img{ height:auto; object-fit:contain; }
+@media (max-width:900px){
+  .portraits__grid{ grid-template-columns:repeat(2,1fr); }
+}
 .ph__empty span{ font-size:11px; letter-spacing:.3em; }
 .ph__empty small{ font-size:9px; letter-spacing:.14em; opacity:.55; }
 
