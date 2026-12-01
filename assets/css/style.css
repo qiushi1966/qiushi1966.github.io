@@ -822,12 +822,73 @@ ol,ul{ list-style:none; }
   backdrop-filter:blur(14px) saturate(160%);
 }
 
-/* 油画肖像 · 四幅并排，保持原始比例不裁切 */
-.portraits__grid{ grid-template-columns:repeat(4,1fr); }
-.portraits__grid .ph__box{ aspect-ratio:auto; background:var(--bg-3); }
-.portraits__grid .ph img{ height:auto; object-fit:contain; }
+/* 油画肖像 · 十七幅 · 液态玻璃画框（同导航栏质感） */
+.portraits__grid{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:clamp(12px,1.5vw,20px);
+}
+.portraits__grid .ph{
+  margin:0;
+  padding:clamp(7px,.85vw,12px);
+  border-radius:20px;
+  /* 玻璃：斜向镜面高光 + 导航栏同色底 */
+  background:
+    radial-gradient(125% 95% at 16% -12%, rgba(255,255,255,.62), rgba(255,255,255,0) 58%),
+    linear-gradient(158deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.04) 46%, rgba(255,255,255,.20) 100%),
+    var(--nav-bg);
+  border:1px solid var(--glass-brd);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 1px rgba(255,255,255,.34),
+    0 26px 55px -32px rgba(11,11,12,.5),
+    0 2px 5px rgba(11,11,12,.05);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  transition:transform .7s var(--ease), box-shadow .7s var(--ease);
+}
+.portraits__grid .ph:hover{
+  transform:translateY(-4px);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 1px rgba(255,255,255,.42),
+    0 42px 74px -34px rgba(11,11,12,.58),
+    0 2px 6px rgba(11,11,12,.06);
+}
+.portraits__grid .ph__box{
+  aspect-ratio:auto;
+  background:var(--bg-3);
+  border-radius:12px;
+  box-shadow:0 0 0 1px rgba(11,11,12,.07), 0 10px 22px -16px rgba(0,0,0,.55);
+}
+.portraits__grid .ph img{
+  height:auto;
+  object-fit:contain;
+  border-radius:12px;
+}
+/* 画作不放大裁切 */
+.portraits__grid .ph:hover img{ transform:none; }
+/* 第十七幅为横幅，居中跨两列收尾 */
+.portraits__grid .ph--wide{ grid-column:2 / span 2; }
+[data-theme="dark"] .portraits__grid .ph{
+  background:
+    radial-gradient(125% 95% at 16% -12%, rgba(255,255,255,.14), rgba(255,255,255,0) 60%),
+    linear-gradient(158deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,.01) 46%, rgba(255,255,255,.045) 100%),
+    var(--nav-bg);
+  box-shadow:
+    inset 0 1px 0 var(--glass-hi),
+    inset 0 -1px 1px rgba(255,255,255,.05),
+    0 26px 55px -32px rgba(0,0,0,.9);
+}
+[data-theme="dark"] .portraits__grid .ph__box{
+  box-shadow:0 0 0 1px rgba(255,255,255,.07), 0 10px 22px -16px rgba(0,0,0,.8);
+}
 @media (max-width:900px){
   .portraits__grid{ grid-template-columns:repeat(2,1fr); }
+  .portraits__grid .ph--wide{ grid-column:1 / -1; }
+}
+@media (max-width:600px){
+  .portraits__grid{ grid-template-columns:1fr; }
 }
 .ph__empty span{ font-size:11px; letter-spacing:.3em; }
 .ph__empty small{ font-size:9px; letter-spacing:.14em; opacity:.55; }
