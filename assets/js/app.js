@@ -71,26 +71,16 @@
     });
   }, { passive: true });
 
-  /* ---------------- 首页人物卡 ---------------- */
+  /* ---------------- 首页：一个人物一个按钮 ---------------- */
   L.figures.forEach(function (f, i) {
     var a = document.createElement('a');
-    a.className = 'fig-card';
+    a.className = 'who';
     a.href = '#/' + f.key;
     a.setAttribute('data-key', f.key);
-    a.innerHTML =
-      '<span class="fig-card__idx">' + String(i + 1).padStart(2, '0') + '</span>' +
-      '<span class="fig-card__char" aria-hidden="true">' + f.char + '</span>' +
-      '<span class="fig-card__foot">' +
-        '<span class="fig-card__name">' + f.name + '</span>' +
-        '<span class="fig-card__life">' + f.en + ' · ' + f.life + '</span>' +
-        '<span class="fig-card__n">' + f.books.length + ' 部</span>' +
-      '</span>';
+    a.style.setProperty('--i', i);
+    a.textContent = f.name;
     figuresNav.appendChild(a);
   });
-
-  var totalBooks = L.figures.reduce(function (s, f) { return s + f.books.length; }, 0);
-  var totalEl = $('#homeTotal');
-  if (totalEl) totalEl.textContent = totalBooks;
 
   /* ---------------- 书单渲染 ---------------- */
   function kindOf(book) {
@@ -173,18 +163,25 @@
     return f === 'EPUB' ? 'dl' : (f === '在线' ? 'rd' : 'ar');
   }
 
+  /* 视图入场：动画之外加一道保险，避免动画被节流时整块停在透明状态 */
+  function enterView(el) {
+    if (!el || reduced) return;
+    el.classList.remove('enter', 'enter-done');
+    void el.offsetWidth;
+    el.classList.add('enter');
+    clearTimeout(el._t);
+    el._t = setTimeout(function () { el.classList.add('enter-done'); }, 640);
+  }
+
   /* ---------------- 视图切换 ---------------- */
   function showHome() {
     current = null;
     viewFig.hidden = true;
     viewHome.hidden = false;
     document.body.classList.remove('on-figure');
+    document.body.classList.add('on-home');
     document.title = '经典文库 · 马恩列斯毛';
-    if (!reduced) {
-      viewHome.classList.remove('enter');
-      void viewHome.offsetWidth;
-      viewHome.classList.add('enter');
-    }
+    enterView(viewHome);
     window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
   }
 
@@ -198,6 +195,7 @@
     viewHome.hidden = true;
     viewFig.hidden = false;
     document.body.classList.add('on-figure');
+    document.body.classList.remove('on-home');
 
     figName.textContent = f.name;
     figMeta.innerHTML = '<span>' + f.en + '</span><span>' + f.life + '</span><span>' + f.tag + '</span>';
@@ -211,11 +209,7 @@
 
     document.title = f.name + ' · 经典文库';
 
-    if (!reduced) {
-      viewFig.classList.remove('enter');
-      void viewFig.offsetWidth;
-      viewFig.classList.add('enter');
-    }
+    enterView(viewFig);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
