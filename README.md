@@ -1,21 +1,40 @@
-# qiushi1966.github.io
+# 经典文库 · qiushi1966.github.io
 
-静态网站，GitHub Pages 托管。
+静态网站，GitHub Pages 托管。首页是「马恩列斯毛」书目导航，点击人物进入专区查书、读书、下载。
 
-## 目录结构
+线上地址：https://qiushi1966.github.io/
 
+## 页面
+
+| 文件 | 说明 |
+| --- | --- |
+| `index.html` | 首页 + 五个人物专区（hash 路由 `#/marx` `#/engels` `#/lenin` `#/stalin` `#/mao`） |
+| `life.html` | 原「毛泽东生平」长页，现在从首页页脚或毛泽东专区进入 |
+
+## 改书单只需要动一个文件
+
+全部书目集中在 `assets/js/books.js`。结构：
+
+```js
+{ t: '书名', a: '作者', y: 年份,
+  l: [ { f: '在线', s: 'qs', u: 'https://…', n: '备注' } ] }
 ```
-.
-├── index.html          # 首页（入口文件）
-├── assets/
-│   ├── css/            # 样式
-│   ├── js/             # 脚本
-│   ├── img/            # 图片（webp）
-│   ├── audio/          # 音频（mp3）
-│   └── images/         # 预留图片目录
-├── 本地预览.command     # 双击本地预览
-└── README.md
-```
+
+- `f` 类型：`在线`（全文网页） / `EPUB`（电子书下载） / `馆藏`（官方馆藏检索）
+- `s` 来源 key，对应文件顶部的 `sources` 表
+- `u` 地址
+
+增删书、换链接、改作者年份，都在这里改，不必碰 HTML 和 CSS。
+
+## 书源与收录原则
+
+只收三类地址：
+
+1. **官方公开全文** —— 求是网 · 理论著作，共产党员网
+2. **公有领域电子书** —— Project Gutenberg（可自由下载 EPUB）
+3. **官方馆藏检索** —— 国家哲学社会科学文献中心
+
+不收录未授权扫描件、不收录 Z-Library 等盗版书库链接。
 
 ## 本地预览
 
@@ -23,6 +42,4 @@
 
 ## 发布
 
-推送到 `main` 分支后，GitHub Pages 自动部署，通常需要 1–2 分钟。
-
-线上地址：https://qiushi1966.github.io/
+推送到 `main` 分支后 GitHub Pages 自动部署，约 1–2 分钟。
