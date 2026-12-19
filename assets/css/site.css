@@ -1223,6 +1223,14 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   padding:22px 20px 18px;
   display:flex; flex-direction:column; gap:16px;
 }
+/* 空对话时：由用户先开口，不预设毛主席的开场消息 */
+.talk__log:empty::after{
+  content:'你先说说看——讲讲身边的事，或者点下面的问题。';
+  margin:auto;
+  padding:0 24px;
+  font-size:13.5px; line-height:1.7; letter-spacing:.04em;
+  color:var(--fg-3); text-align:center;
+}
 .msg{ display:flex; align-items:flex-start; gap:10px; max-width:100%; }
 .msg--user{ justify-content:flex-end; }
 .msg__avatar{
