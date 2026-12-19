@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><body style="font:16px monospace;padding:12px">
+<pre id="out">loading…</pre>
+<script>
+var out=document.getElementById('out');
+fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions',{
+  method:'POST',
+  headers:{'Content-Type':'application/json','Authorization':'Bearer 27090da5247d44c38f6929d23b5af22c.XBM2Rg78V8us2lRu'},
+  body:JSON.stringify({model:'glm-4-flash',messages:[{role:'user',content:'hi'}],stream:false})
+}).then(function(r){return r.text().then(function(t){out.textContent='OK '+r.status+' '+t.slice(0,200);});})
+.catch(function(e){out.textContent='ERR '+e.name+': '+e.message;});
+</script>
