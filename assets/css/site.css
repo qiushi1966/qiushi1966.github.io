@@ -399,13 +399,17 @@ html.reader-open body{ overflow:hidden; }
 
 .reader__bar{
   flex:none;
-  display:flex; align-items:center; justify-content:space-between;
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
   height:56px;
-  padding:0 12px 0 clamp(22px, 3vw, 40px);
+  padding:0 clamp(18px, 2.4vw, 30px);
   border-bottom:1px solid var(--line-soft);
   background:var(--bar-bg);
   -webkit-backdrop-filter:saturate(180%) blur(20px);
   backdrop-filter:saturate(180%) blur(20px);
+}
+.reader__left{
+  display:flex; align-items:center; gap:16px;
+  min-width:0;
 }
 .reader__meta{
   font-size:12px; font-weight:500;
@@ -413,8 +417,71 @@ html.reader-open body{ overflow:hidden; }
   color:var(--fg-3);
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-.reader__close{ width:36px; height:36px; }
-.reader__close svg{ width:16px; height:16px; }
+
+/* macOS 窗口红黄绿三圆点 */
+.traffic{
+  display:flex; align-items:center; gap:8px;
+  flex:none;
+}
+.traffic__dot{
+  position:relative;
+  display:grid; place-items:center;
+  width:12px; height:12px;
+  border-radius:50%;
+  border:none; padding:0;
+  -webkit-tap-highlight-color:transparent;
+}
+.traffic__dot svg{
+  width:8px; height:8px;
+  fill:none; stroke:rgba(0,0,0,.58);
+  stroke-width:1.5; stroke-linecap:round;
+  opacity:0;
+  transition:opacity .15s ease;
+}
+.traffic:hover .traffic__dot svg,
+.traffic__dot:focus-visible svg{ opacity:1; }
+.traffic__dot--close{
+  background:radial-gradient(circle at 35% 30%, #ff8a80, #ff5f57 62%, #ec4a42);
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.16), 0 1px 1.5px rgba(0,0,0,.12);
+  cursor:pointer;
+  transition:filter .15s ease, transform .15s ease;
+}
+.traffic__dot--close:hover{ filter:brightness(1.04); }
+.traffic__dot--close:active{ filter:brightness(.9); transform:scale(.94); }
+.traffic__dot--close:focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+.traffic__dot--min{
+  background:radial-gradient(circle at 35% 30%, #ffe08a, #febc2e 62%, #eba520);
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14), 0 1px 1.5px rgba(0,0,0,.1);
+}
+.traffic__dot--max{
+  background:radial-gradient(circle at 35% 30%, #7ee787, #28c840 62%, #1eab32);
+  box-shadow:inset 0 0 0 .5px rgba(0,0,0,.14), 0 1px 1.5px rgba(0,0,0,.1);
+}
+
+/* 标题与作者移到右上角（原关闭按钮位置），靠右对齐 */
+.reader__win{
+  display:flex; flex-direction:column; align-items:flex-end; justify-content:center;
+  min-width:0; flex:1;
+  text-align:right;
+}
+.reader__wintitle{
+  max-width:100%;
+  font-family:var(--font-display);
+  font-size:13px; font-weight:600;
+  letter-spacing:.01em;
+  color:var(--fg);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  line-height:1.35;
+}
+.reader__winby{
+  max-width:100%;
+  margin-top:2px;
+  font-size:11.5px;
+  color:var(--fg-3);
+  letter-spacing:.05em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  line-height:1.35;
+}
 
 .reader__scroll{
   flex:1; min-height:0;
@@ -468,6 +535,7 @@ html.reader-open body{ overflow:hidden; }
     border-radius:20px;
   }
   .reader__body p{ text-align:left; }
+  .reader__meta{ display:none; }
 }
 
 /* ---------------- 窄屏 / 手机：单列，生平在上、著作在下 ---------------- */
