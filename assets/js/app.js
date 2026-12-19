@@ -100,6 +100,8 @@
   var readerPanel = $('#readerPanel');
   var readerScroll = $('#readerScroll');
   var readerMeta = $('#readerMeta');
+  var readerWinTitle = $('#readerWinTitle');
+  var readerWinBy = $('#readerWinBy');
   var readerTitle = $('#readerTitle');
   var readerByline = $('#readerByline');
   var readerBody = $('#readerBody');
@@ -122,6 +124,9 @@
     readerMeta.textContent = '站内阅读';
     readerTitle.textContent = b.t;
     readerByline.textContent = (b.a || f.name) + ' · ' + (b.y || '');
+    readerWinTitle.textContent = b.t;
+    readerWinTitle.title = b.t;
+    readerWinBy.textContent = (b.a || f.name) + ' · ' + (b.y || '');
     readerBody.innerHTML = txt.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
     readerFoot.textContent = txt.foot || '节选 · 全文可在检索结果中查阅。';
 
