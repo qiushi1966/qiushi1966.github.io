@@ -430,9 +430,10 @@
     card.className = 'dock__card';
     card.title = m.rec.b.t + ' · ' + (m.rec.b.a || m.rec.f.name) + ' · ' + (m.rec.b.y || '');
     card.setAttribute('aria-label', '还原阅读：' + m.rec.b.t + '（' + (m.rec.b.a || m.rec.f.name) + '）');
-    card.innerHTML =
-      '<span class="dock__title"><span class="dock__track"><span class="dock__t"></span></span></span>';
-    card.querySelector('.dock__t').textContent = m.rec.b.t;
+    var title = document.createElement('span');
+    title.className = 'dock__title';
+    title.textContent = m.rec.b.t;
+    card.appendChild(title);
 
     var x = document.createElement('button');
     x.type = 'button';
@@ -443,24 +444,6 @@
     item.appendChild(card);
     item.appendChild(x);
     return item;
-  }
-
-  /* 标题放不下时复制一份，像跑马灯一样首尾相接循环滚动 */
-  function setupDockTitle(item) {
-    var box = item.querySelector('.dock__title');
-    var track = item.querySelector('.dock__track');
-    var first = item.querySelector('.dock__t');
-    if (!box || !track || !first) return;
-    if (box.scrollWidth <= box.clientWidth + 1) return;   /* 放得下：静止显示 */
-    var dup = document.createElement('span');
-    dup.className = 'dock__t';
-    dup.setAttribute('aria-hidden', 'true');
-    dup.textContent = first.textContent;
-    track.appendChild(dup);
-    track.classList.add('is-marquee');
-    box.classList.add('is-scrolling');
-    var one = track.scrollWidth / 2;                     /* 单份宽度（含两段之间的间隔） */
-    track.style.animationDuration = Math.max(4, one / 36).toFixed(2) + 's';
   }
 
   function miniItem(id) {
@@ -492,7 +475,6 @@
     void dock.offsetWidth;
     dock.classList.add('is-on');
     dock.classList.toggle('is-away', readerOpen);
-    Array.prototype.forEach.call(dock.children, setupDockTitle);
 
     var target = null;
     if (measured) {
