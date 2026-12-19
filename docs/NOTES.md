@@ -10,7 +10,7 @@
 
 线上地址：https://qiushi1966.github.io/
 
-首页第二屏（`#talk`）是「与毛主席对话」：`assets/js/chat.js` 实现聊天气泡、Markdown 无关纯文本流式渲染、OpenAI 兼容 SSE 解析、对话历史存 `localStorage.lib-talk-history`、接口设置面板存 `localStorage.lib-talk-api`（默认免密通道 `https://text.pollinations.ai/openai`，模型 `openai`）；角色系统提示词在 `chat.js` 的 `SYSTEM_PROMPT` 中。智谱 GLM-4-Flash 官方接口不支持浏览器跨域（CORS 预检无放行头），且 Key 不能写进公开前端，所以 `worker/worker.js` 提供了 Cloudflare Worker 反代（环境变量 `ZHIPU_API_KEY`，原样透传 SSE），部署后把 Worker 地址与模型 `glm-4-flash` 填入页面「接口设置」即可（Key 留空）。已删除临时跨域测试页。
+首页第二屏（`#talk`）是「与毛主席对话」：`assets/js/chat.js` 实现聊天气泡、Markdown 无关纯文本流式渲染、OpenAI 兼容 SSE 解析、对话历史存 `localStorage.lib-talk-history`、接口设置面板存 `localStorage.lib-talk-api`（默认免密通道 `https://text.pollinations.ai/openai`，模型 `openai`）；角色系统提示词在 `chat.js` 的 `SYSTEM_PROMPT` 中；打开时对话区为空（由用户先开口，不预置开场白），空状态有一行灰色提示。智谱 GLM-4-Flash 官方接口不支持浏览器跨域（CORS 预检无放行头），且 Key 不能写进公开前端，所以 `worker/worker.js` 提供了 Cloudflare Worker 反代（环境变量 `ZHIPU_API_KEY`，原样透传 SSE），部署后把 Worker 地址与模型 `glm-4-flash` 填入页面「接口设置」即可（Key 留空）。已删除临时跨域测试页。
 
 首页第三屏是《国际歌》歌词页：从第一屏向下滑动进入，标题区 + 三列两行（窄屏单列）展示全词六段与每段之后的副歌；深色模式罗马数字与副歌左边线用暗红。弹幕画布只覆盖第一屏，滚出第一屏（对话/歌词区）自动暂停绘制（保留画布与轨道），滚回顶部继续。
 
