@@ -3,6 +3,7 @@
    参考 Apple 设计语言：留白优先、层级靠字重与灰度、
    大圆角、动效克制（弹簧曲线 cubic-bezier(.22,1,.36,1)）。
    黑白灰三色，跟随系统深浅色，可手动切换。
+   人物页桌面端：左 2/3 生平，右 1/3 著作（独立滚动）。
    ========================================================= */
 
 :root{
@@ -69,12 +70,6 @@ img,svg{ display:block; }
   padding:0; margin:-1px; overflow:hidden;
   clip:rect(0 0 0 0); clip-path:inset(50%);
   white-space:nowrap; border:0;
-}
-
-.wrap{
-  max-width:760px;
-  margin:0 auto;
-  padding:0 clamp(20px,5vw,32px);
 }
 
 /* ---------------- 顶栏 ---------------- */
@@ -146,7 +141,6 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
 .hero__art{ position:relative; }
 
 .hero__art img{
-  position:relative; z-index:1;
   width:100%; height:auto;
   pointer-events:none;
   user-select:none;
@@ -162,43 +156,35 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
   mix-blend-mode:screen;
 }
 
-.hero__spots{ position:absolute; inset:0; z-index:0; }
-
-.hero__spot{
-  position:absolute; top:3%; bottom:3%;
-  border-radius:18px;
-  -webkit-tap-highlight-color:transparent;
-  transition:background-color .28s var(--ease), transform .5s var(--ease);
-}
-.hero__spot:hover,
-.hero__spot.is-hot{ background:var(--hot); }
-.hero__spot:active{ transform:scale(.97); }
-
+/* 五个姓名：唯一的可点入口，横向对准各自头像 */
 .hero__names{
   position:relative;
-  height:28px;
-  margin-top:clamp(12px,1.8vw,20px);
+  height:46px;
+  margin-top:clamp(8px,1.6vw,16px);
 }
 
 .hero__name{
   position:absolute; top:0;
-  text-align:center;
+  height:46px;
+  display:flex; align-items:center; justify-content:center;
   white-space:nowrap;
-  font-size:clamp(14px,1.55vw,16px);
+  font-size:clamp(15px,1.65vw,18px);
   font-weight:500;
-  letter-spacing:.16em; text-indent:.16em;
+  letter-spacing:.14em; text-indent:.14em;
   color:var(--fg-3);
+  border-radius:14px;
+  cursor:pointer;
   -webkit-tap-highlight-color:transparent;
-  transition:color .25s var(--ease);
+  transition:color .25s var(--ease), background-color .25s var(--ease), transform .3s var(--ease);
 }
-.hero__name:hover,
-.hero__name.is-hot{ color:var(--fg); }
-.hero__name:active{ color:var(--fg); }
+.hero__name:hover{ color:var(--fg); background:var(--hot); }
+.hero__name:active{ transform:scale(.96); color:var(--fg); }
 
-/* ---------------- 人物页 ---------------- */
-.wrap--fig{
-  padding-top:clamp(92px,13vh,124px);
-  padding-bottom:clamp(80px,12vh,120px);
+/* ---------------- 人物页：左 2/3 生平 + 右 1/3 著作 ---------------- */
+.fig-wrap{
+  max-width:1280px;
+  margin:0 auto;
+  padding:clamp(84px,11vh,108px) clamp(20px,4.5vw,56px) clamp(70px,10vh,110px);
 }
 
 .back{
@@ -212,47 +198,74 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
 .back svg{ width:15px; height:15px; opacity:.75; }
 .back:hover{ color:var(--fg); background:var(--surface-2); }
 
-.fig-head{ margin-top:26px; }
+.fig-grid{
+  display:grid;
+  grid-template-columns:minmax(0, 2fr) minmax(280px, 1fr);
+  gap:clamp(28px, 4vw, 64px);
+  align-items:start;
+  margin-top:24px;
+}
+
+.fig-main{ min-width:0; }
+
+.fig-head{ margin-top:6px; }
 
 .fig-name{
   margin:0;
-  font-size:clamp(46px,7.2vw,68px);
+  font-size:clamp(56px, 7.4vw, 92px);
   font-weight:600;
   letter-spacing:-.02em;
-  line-height:1.03;
+  line-height:1.02;
 }
 
 .fig-meta{
-  margin:16px 0 0;
-  font-size:13.5px;
+  margin:18px 0 0;
+  font-size:14px;
   color:var(--fg-3);
-  letter-spacing:.03em;
+  letter-spacing:.04em;
 }
 
 .fig-tag{
-  margin:10px 0 0;
-  font-size:clamp(17px,2.1vw,19px);
+  margin:8px 0 0;
+  font-size:clamp(19px, 2vw, 24px);
+  font-weight:500;
   color:var(--fg-2);
+  letter-spacing:.02em;
 }
 
 .bio{
-  margin-top:clamp(28px,4.2vw,42px);
-  max-width:39em;
+  margin-top:clamp(30px, 4vw, 48px);
+  max-width:41em;
 }
 .bio p{
-  margin:0 0 1.15em;
-  font-size:16.5px;
-  line-height:1.92;
+  margin:0 0 1.2em;
+  font-size:17px;
+  line-height:1.95;
   letter-spacing:.01em;
+  text-align:justify;
 }
 .bio p:last-child{ margin-bottom:0; }
 
-/* ---------------- 著作列表（全部展开，不分页不折叠） ---------------- */
-.works{ margin-top:clamp(52px,8vw,80px); }
+/* 右侧著作栏：独立滚动，吸顶跟随 */
+.works{
+  position:sticky;
+  top:76px;
+  max-height:calc(100vh - 104px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:20px 18px 16px;
+  border-radius:22px;
+  background:var(--surface);
+  border:1px solid var(--line);
+  box-shadow:0 1px 2px rgba(0,0,0,.03), 0 18px 40px -24px rgba(0,0,0,.18);
+  scrollbar-width:thin;
+}
+[data-theme="dark"] .works{ box-shadow:none; }
 
 .works__title{
   display:flex; align-items:baseline; gap:10px;
-  margin:0 0 8px;
+  margin:0 0 10px;
+  padding:0 4px;
   font-size:13px; font-weight:600;
   letter-spacing:.16em;
   color:var(--fg-3);
@@ -270,23 +283,23 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
 .works__list li{ border-bottom:1px solid var(--line); }
 
 .work{
-  display:flex; align-items:center; gap:14px;
-  margin:0 -8px;
-  padding:17px 8px;
+  display:flex; align-items:center; gap:10px;
+  padding:13px 6px;
   border-radius:10px;
   -webkit-tap-highlight-color:transparent;
   transition:background-color .25s var(--ease);
 }
-.work:hover{ background:var(--surface-2); }
+.work:hover{ background:var(--hot); }
 
 .work__t{
   flex:1; min-width:0;
-  font-size:17px; font-weight:500;
+  font-size:15.5px; font-weight:500;
+  line-height:1.45;
   letter-spacing:.01em;
 }
 
 .work__y{
-  font-size:12.5px; color:var(--fg-3);
+  font-size:12px; color:var(--fg-3);
   font-variant-numeric:tabular-nums;
   letter-spacing:.03em;
 }
@@ -302,22 +315,42 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
 }
 
 .works__hint{
-  margin:14px 0 0;
-  font-size:12px;
-  line-height:1.7;
+  margin:12px 4px 0;
+  font-size:11.5px;
+  line-height:1.65;
   color:var(--fg-3);
 }
 
-/* ---------------- 响应式 ---------------- */
+/* ---------------- 窄屏 / 手机：单列，生平在上、著作在下 ---------------- */
+@media (max-width:900px){
+  .fig-grid{
+    grid-template-columns:minmax(0, 1fr);
+    gap:0;
+  }
+  .fig-name{ font-size:clamp(46px, 11vw, 68px); }
+  .works{
+    position:static;
+    max-height:none;
+    overflow:visible;
+    margin-top:clamp(44px, 8vw, 60px);
+    padding:0;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+  }
+  .works__title{ padding:0; }
+  .work{ padding:16px 6px; }
+  .work__t{ font-size:16px; }
+}
+
 @media (max-width:600px){
   .hero{ width:92vw; }
-  .hero__spot{ border-radius:12px; }
-  .hero__name{ letter-spacing:.06em; text-indent:.06em; }
-  .wrap--fig{ padding-top:84px; }
+  .hero__name{ letter-spacing:.06em; text-indent:.06em; font-size:14.5px; }
+  .fig-wrap{ padding-top:84px; }
   .fig-head{ margin-top:20px; }
-  .bio p{ font-size:16px; line-height:1.88; }
-  .work{ padding:16px 8px; gap:10px; }
-  .work__t{ font-size:16px; }
+  .bio p{ font-size:16px; line-height:1.88; text-align:left; }
+  .work{ gap:10px; }
 }
 
 @media (prefers-reduced-motion:reduce){
