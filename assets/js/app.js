@@ -1,7 +1,7 @@
 /* =========================================================
    经典文库 · 交互
    ---------------------------------------------------------
-   路由：#/  首页（五位导师版画）
+   路由：#/  首页（五位导师版画，只点五个姓名进入）
          #/marx  #/engels  #/lenin  #/stalin  #/mao  人物页
    人物生平和书目全部来自 books.js，本文件只管呈现。
    点书名 = 新标签页打开对应检索结果（官方学术库 / 公版书库）。
@@ -15,10 +15,10 @@
 
   var viewHome = $('#view-home');
   var viewFig = $('#view-fig');
-  var spotsBox = $('#spots');
   var namesBox = $('#heroNames');
   var bioBox = $('#figBio');
   var worksList = $('#works');
+  var worksPanel = $('#worksPanel');
   var workCount = $('#worksCount');
   var figName = $('#figName');
   var figMeta = $('#figMeta');
@@ -71,34 +71,20 @@
     });
   }, { passive: true });
 
-  /* ---------------- 首页：版画热区 + 姓名 ---------------- */
+  /* ---------------- 首页：只有五个姓名可点，头像不参与交互 ---------------- */
   L.figures.forEach(function (f) {
-    var left = f.zone[0];
     var width = f.zone[1] - f.zone[0];
-
-    var spot = document.createElement('a');
-    spot.className = 'hero__spot';
-    spot.href = '#/' + f.key;
-    spot.tabIndex = -1;
-    spot.style.left = left + '%';
-    spot.style.width = width + '%';
-    spotsBox.appendChild(spot);
 
     var name = document.createElement('a');
     name.className = 'hero__name';
     name.href = '#/' + f.key;
     name.textContent = f.name;
-    name.style.left = left + '%';
+    name.style.left = f.zone[0] + '%';
     name.style.width = width + '%';
     namesBox.appendChild(name);
-
-    spot.addEventListener('mouseenter', function () { name.classList.add('is-hot'); });
-    spot.addEventListener('mouseleave', function () { name.classList.remove('is-hot'); });
-    name.addEventListener('mouseenter', function () { spot.classList.add('is-hot'); });
-    name.addEventListener('mouseleave', function () { spot.classList.remove('is-hot'); });
   });
 
-  /* ---------------- 检索地址 ---------------- */
+  /* ---------------- 检索地址（改书源只动这一个函数） ---------------- */
   function b64utf8(s) {
     return btoa(unescape(encodeURIComponent(s)));
   }
@@ -136,6 +122,7 @@
       worksList.appendChild(li);
     });
     workCount.textContent = f.books.length + ' 部';
+    if (worksPanel) worksPanel.scrollTop = 0;
   }
 
   /* ---------------- 视图切换 ---------------- */
