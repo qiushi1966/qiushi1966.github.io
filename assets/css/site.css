@@ -1182,7 +1182,7 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   margin:7px 0 26px;
   font-size:16px; color:var(--fg-2); letter-spacing:.03em;
 }
-.egg__actions{ display:flex; align-items:center; justify-content:center; gap:12px; }
+.egg__actions{ display:flex; flex-direction:column; align-items:stretch; gap:10px; }
 .egg__download{
   display:inline-flex; align-items:center; justify-content:center;
   height:46px; padding:0 32px;
@@ -1193,9 +1193,17 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 }
 .egg__download:hover{ opacity:.86; }
 .egg__download:active{ transform:scale(.96); }
+.egg__download--ghost{
+  background:var(--surface-2); color:var(--fg);
+  border:1px solid var(--line);
+  font-weight:500;
+}
+[data-theme="dark"] .egg__download--ghost{ background:rgba(255,255,255,.06); }
+.egg__download--ghost:hover{ opacity:1; background:var(--hot); }
 .egg__close{
-  height:46px; padding:0 24px;
-  border:1px solid var(--line); border-radius:999px;
+  display:block; margin:14px auto 0;
+  height:32px; padding:0 22px;
+  border:0; border-radius:999px;
   background:transparent; color:var(--fg-2);
   font-size:14px; cursor:pointer;
   transition:background-color .2s ease, color .2s ease;
