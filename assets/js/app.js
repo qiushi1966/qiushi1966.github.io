@@ -1,8 +1,10 @@
 /* =========================================================
    经典文库 · 交互
    ---------------------------------------------------------
-   路由：#/  首页    #/marx  #/engels  #/lenin  #/stalin  #/mao
-   书目全部来自 books.js，本文件只管呈现与筛选。
+   路由：#/  首页（五位导师版画）
+         #/marx  #/engels  #/lenin  #/stalin  #/mao  人物页
+   人物生平和书目全部来自 books.js，本文件只管呈现。
+   点书名 = 新标签页打开对应检索结果（官方学术库 / 公版书库）。
    ========================================================= */
 (function () {
   'use strict';
@@ -12,20 +14,18 @@
   var $ = function (s) { return document.querySelector(s); };
 
   var viewHome = $('#view-home');
-  var viewFig = $('#view-figure');
-  var figuresNav = $('#figures');
-  var booksList = $('#books');
-  var emptyBox = $('#empty');
+  var viewFig = $('#view-fig');
+  var spotsBox = $('#spots');
+  var namesBox = $('#heroNames');
+  var bioBox = $('#figBio');
+  var worksList = $('#works');
+  var workCount = $('#worksCount');
   var figName = $('#figName');
   var figMeta = $('#figMeta');
-  var figDesc = $('#figDesc');
-  var figCount = $('#figCount');
-  var searchBox = $('#q');
-  var segBar = $('#seg');
+  var figTag = $('#figTag');
   var topbar = $('#topbar');
 
-  var current = null;      /* 当前人物对象 */
-  var filterKind = 'all';
+  var current = null;
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------------- 深浅色 ---------------- */
@@ -71,99 +71,75 @@
     });
   }, { passive: true });
 
-  /* ---------------- 首页：一个人物一个按钮 ---------------- */
-  L.figures.forEach(function (f, i) {
-    var a = document.createElement('a');
-    a.className = 'who';
-    a.href = '#/' + f.key;
-    a.setAttribute('data-key', f.key);
-    a.style.setProperty('--i', i);
-    a.textContent = f.name;
-    figuresNav.appendChild(a);
+  /* ---------------- 首页：版画热区 + 姓名 ---------------- */
+  L.figures.forEach(function (f) {
+    var left = f.zone[0];
+    var width = f.zone[1] - f.zone[0];
+
+    var spot = document.createElement('a');
+    spot.className = 'hero__spot';
+    spot.href = '#/' + f.key;
+    spot.tabIndex = -1;
+    spot.style.left = left + '%';
+    spot.style.width = width + '%';
+    spotsBox.appendChild(spot);
+
+    var name = document.createElement('a');
+    name.className = 'hero__name';
+    name.href = '#/' + f.key;
+    name.textContent = f.name;
+    name.style.left = left + '%';
+    name.style.width = width + '%';
+    namesBox.appendChild(name);
+
+    spot.addEventListener('mouseenter', function () { name.classList.add('is-hot'); });
+    spot.addEventListener('mouseleave', function () { name.classList.remove('is-hot'); });
+    name.addEventListener('mouseenter', function () { spot.classList.add('is-hot'); });
+    name.addEventListener('mouseleave', function () { spot.classList.remove('is-hot'); });
   });
 
-  /* ---------------- 书单渲染 ---------------- */
-  function kindOf(book) {
-    if (book.l.some(function (x) { return x.f === 'EPUB'; })) return 'download';
-    if (book.l.some(function (x) { return x.f === '在线'; })) return 'read';
-    return 'archive';
+  /* ---------------- 检索地址 ---------------- */
+  function b64utf8(s) {
+    return btoa(unescape(encodeURIComponent(s)));
   }
 
-  var KIND_LABEL = { read: '在线阅读', download: '可下载', archive: '馆藏检索' };
-  var ACT_LABEL = { '在线': '在线阅读', 'EPUB': '下载 EPUB', '馆藏': '馆藏检索' };
-
-  function buildSeg(figure) {
-    var n = { all: figure.books.length, read: 0, download: 0, archive: 0 };
-    figure.books.forEach(function (b) { n[kindOf(b)] += 1; });
-    var items = [
-      ['all', '全部', n.all],
-      ['read', KIND_LABEL.read, n.read],
-      ['download', KIND_LABEL.download, n.download],
-      ['archive', KIND_LABEL.archive, n.archive]
-    ].filter(function (it) { return it[0] === 'all' || it[2] > 0; });
-
-    segBar.innerHTML = '';
-    items.forEach(function (it) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'seg__btn' + (filterKind === it[0] ? ' is-on' : '');
-      b.setAttribute('data-kind', it[0]);
-      b.innerHTML = it[1] + '<i>' + it[2] + '</i>';
-      b.addEventListener('click', function () {
-        filterKind = it[0];
-        Array.prototype.forEach.call(segBar.children, function (c) {
-          c.classList.toggle('is-on', c.getAttribute('data-kind') === filterKind);
-        });
-        paint();
-      });
-      segBar.appendChild(b);
-    });
+  function searchUrl(b) {
+    var q = b.q || b.t;
+    if (b.s === 'gut') {
+      return 'https://www.gutenberg.org/ebooks/search/?query=' + encodeURIComponent(q);
+    }
+    var expr = '(IKTE="' + q + '" OR IKPYTE="' + q + '"  OR IKST="' + q + '")';
+    return 'https://www.ncpssd.org/Literature/articlelist?sType=0&search=' + encodeURIComponent(b64utf8(expr));
   }
 
-  function paint() {
-    if (!current) return;
-    var q = (searchBox.value || '').trim().toLowerCase();
-    var rows = current.books.filter(function (b) {
-      if (filterKind !== 'all' && kindOf(b) !== filterKind) return false;
-      if (!q) return true;
-      return (b.t + ' ' + b.a + ' ' + b.y).toLowerCase().indexOf(q) > -1;
-    });
+  /* ---------------- 人物页渲染 ---------------- */
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
 
-    booksList.innerHTML = '';
-    emptyBox.hidden = rows.length > 0;
+  function paintFigure(f) {
+    figName.textContent = f.name;
+    figMeta.textContent = f.en + ' · ' + f.life;
+    figTag.textContent = f.tag;
 
-    rows.forEach(function (b, i) {
+    bioBox.innerHTML = f.bio.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+
+    worksList.innerHTML = '';
+    f.books.forEach(function (b) {
       var li = document.createElement('li');
-      li.className = 'book';
-
-      var acts = b.l.map(function (x) {
-        var src = L.sources[x.s] ? L.sources[x.s].name : '';
-        return '<a class="pill pill--' + kindClass(x.f) + '" href="' + x.u + '"' +
-               ' target="_blank" rel="noopener noreferrer"' +
-               ' title="' + ACT_LABEL[x.f] + ' · 来源：' + src + (x.n ? ' · ' + x.n : '') + '">' +
-               ACT_LABEL[x.f] +
-               (x.n ? '<em>' + x.n + '</em>' : '') + '</a>';
-      }).join('');
-
-      var srcName = L.sources[b.l[0].s] ? L.sources[b.l[0].s].name : '';
       li.innerHTML =
-        '<span class="book__idx">' + String(i + 1).padStart(2, '0') + '</span>' +
-        '<span class="book__main">' +
-          '<span class="book__title">' + b.t + '</span>' +
-          '<span class="book__meta">' + b.a + ' · ' + b.y + '<span class="book__src">' + srcName + '</span></span>' +
-        '</span>' +
-        '<span class="book__acts">' + acts + '</span>';
-      booksList.appendChild(li);
+        '<a class="work" href="' + esc(searchUrl(b)) + '" target="_blank" rel="noopener noreferrer">' +
+          '<span class="work__t">' + esc(b.t) + '</span>' +
+          '<span class="work__y">' + esc(b.y) + '</span>' +
+          '<svg class="work__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"></path></svg>' +
+        '</a>';
+      worksList.appendChild(li);
     });
-
-    figCount.textContent = rows.length + ' / ' + current.books.length + ' 部';
+    workCount.textContent = f.books.length + ' 部';
   }
 
-  function kindClass(f) {
-    return f === 'EPUB' ? 'dl' : (f === '在线' ? 'rd' : 'ar');
-  }
-
-  /* 视图入场：动画之外加一道保险，避免动画被节流时整块停在透明状态 */
+  /* ---------------- 视图切换 ---------------- */
+  /* 入场动画外加保险：动画被节流/禁用时，640ms 后强制回到可见终态 */
   function enterView(el) {
     if (!el || reduced) return;
     el.classList.remove('enter', 'enter-done');
@@ -173,7 +149,6 @@
     el._t = setTimeout(function () { el.classList.add('enter-done'); }, 640);
   }
 
-  /* ---------------- 视图切换 ---------------- */
   function showHome() {
     current = null;
     viewFig.hidden = true;
@@ -182,35 +157,24 @@
     document.body.classList.add('on-home');
     document.title = '经典文库 · 马恩列斯毛';
     enterView(viewHome);
-    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    window.scrollTo(0, 0);
   }
 
   function showFigure(key) {
-    var f = L.figures.filter(function (x) { return x.key === key; })[0];
+    var f = null;
+    L.figures.forEach(function (x) { if (x.key === key) f = x; });
     if (!f) { location.hash = '#/'; return; }
 
     current = f;
-    filterKind = 'all';
-    searchBox.value = '';
     viewHome.hidden = true;
     viewFig.hidden = false;
     document.body.classList.add('on-figure');
     document.body.classList.remove('on-home');
 
-    figName.textContent = f.name;
-    figMeta.innerHTML = '<span>' + f.en + '</span><span>' + f.life + '</span><span>' + f.tag + '</span>';
-    figDesc.textContent = f.desc;
-
-    var lifeCard = $('#lifeEntry');
-    if (lifeCard) lifeCard.hidden = f.key !== 'mao';
-
-    buildSeg(f);
-    paint();
-
+    paintFigure(f);
     document.title = f.name + ' · 经典文库';
-
     enterView(viewFig);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.scrollTo(0, 0);
   }
 
   /* ---------------- 路由 ---------------- */
@@ -220,9 +184,6 @@
   }
   window.addEventListener('hashchange', route);
 
-  searchBox.addEventListener('input', paint);
-
-  /* 图内点击返回时若在页面中部，恢复到顶部 */
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && current) location.hash = '#/';
   });
