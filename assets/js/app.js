@@ -592,6 +592,9 @@
     dmRelayout();
   }
   if (dmSet && dmText) {
+    /* 在脚本里再钉一次范围：即便页面 HTML 还是旧缓存（上限 40%），也能拉到 100% */
+    dmOpacity.min = '0.02'; dmOpacity.max = '1'; dmOpacity.step = '0.01';
+    dmSpeed.min = '0.3'; dmSpeed.max = '2.5'; dmSpeed.step = '0.1';
     dmSyncSetUI(true);
     $('#dmSetDone').addEventListener('click', closeDmSet);
     dmSet.addEventListener('click', function (e) {
@@ -611,6 +614,7 @@
     dmOpacity.addEventListener('input', function () {
       var v = parseFloat(dmOpacity.value);
       dmCfg.opacity = isFinite(v) ? Math.max(0.02, Math.min(1, v)) : 0.08;
+      dmOpacity.value = String(dmCfg.opacity);
       dmOpacityVal.textContent = Math.round(dmCfg.opacity * 100) + '%';
       dmSaveCfg();
       if (dm.running) dmPaint(0);    /* 不透明度在绘制时应用，立刻重画一帧即可 */
