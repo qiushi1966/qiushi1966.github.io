@@ -150,6 +150,42 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
 
 .hero{
   width:min(760px, 88vw);
+  position:relative;
+  z-index:1;
+}
+
+/* ---------------- 首页背景弹幕：低透明度循环横穿，层级在五位导师版画之下 ---------------- */
+#view-home{ position:relative; }
+.danmaku{
+  position:absolute; inset:0;
+  z-index:0;
+  overflow:hidden;
+  pointer-events:none;
+  user-select:none;
+  -webkit-user-select:none;
+}
+.danmaku__item{
+  position:absolute;
+  left:100%;
+  top:0;
+  white-space:nowrap;
+  font-family:var(--font-display);
+  font-size:clamp(15px, 1.5vw, 23px);
+  font-weight:500;
+  letter-spacing:.16em;
+  line-height:1.2;
+  color:var(--fg);
+  opacity:.10;
+  will-change:transform;
+  animation:danmakuMove linear infinite;
+}
+[data-theme="dark"] .danmaku__item{ opacity:.12; }
+@keyframes danmakuMove{
+  from{ transform:translate3d(0,0,0); }
+  to{ transform:translate3d(calc(-100vw - 100%),0,0); }
+}
+@media (prefers-reduced-motion: reduce){
+  .danmaku{ display:none; }
 }
 
 .hero__art{ position:relative; }
@@ -387,7 +423,7 @@ html.reader-open body{ overflow:hidden; }
   opacity:0;
   transform:translateY(26px) scale(.92);
   transform-origin:center center;
-  transition:transform .56s var(--ease), opacity .34s ease, border-radius .46s var(--ease);
+  transition:transform .42s var(--ease), opacity .28s ease, border-radius .34s var(--ease);
   will-change:transform, opacity;
 }
 .reader.is-open .reader__panel{ opacity:1; transform:none; }
@@ -421,10 +457,19 @@ html.reader-open body{ overflow:hidden; }
   box-shadow:0 16px 40px -16px rgba(0,0,0,.32), 0 2px 10px rgba(0,0,0,.08);
 }
 [data-theme="dark"] .reader.is-mini .reader__panel{ box-shadow:0 16px 40px -16px rgba(0,0,0,.85); }
+/* 缩 / 放飞行期间：隐藏顶栏与正文、关掉毛玻璃，只让纯色圆角面板参与合成层变换，避免逐帧重排重绘文字与模糊 */
 .reader.is-mini .reader__bar,
-.reader.is-mini .reader__scroll{
+.reader.is-mini .reader__scroll,
+.reader.is-flying .reader__bar,
+.reader.is-flying .reader__scroll{
   opacity:0;
-  transition:opacity .16s ease;
+  transition:opacity .1s ease;
+}
+.reader.is-mini .reader__bar,
+.reader.is-flying .reader__bar{
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+  background:transparent;
 }
 .reader.is-mini-done .reader__panel{ visibility:hidden; }
 
@@ -552,6 +597,7 @@ html.reader-open body{ overflow:hidden; }
   background:var(--bar-bg);
   -webkit-backdrop-filter:saturate(180%) blur(20px);
   backdrop-filter:saturate(180%) blur(20px);
+  transition:opacity .22s ease;
 }
 .reader__left{
   display:flex; align-items:center; gap:16px;
@@ -653,6 +699,7 @@ html.reader-open body{ overflow:hidden; }
   overscroll-behavior:contain;
   scrollbar-width:thin;
   -webkit-overflow-scrolling:touch;
+  transition:opacity .22s ease;
 }
 
 .reader__article{
