@@ -4,7 +4,8 @@
    路由：#/  首页（五位导师版画，只点五个姓名进入）
          #/marx  #/engels  #/lenin  #/stalin  #/mao  人物页
    人物生平和书目全部来自 books.js，本文件只管呈现。
-   点书名 = 新标签页打开对应检索结果（官方学术库 / 公版书库）。
+   书目带 body 字段的是短文：点击后在站内 78% 弹窗阅读；
+   其余著作新标签页打开对应检索结果（官方学术库 / 公版书库）。
    ========================================================= */
 (function () {
   'use strict';
@@ -98,6 +99,92 @@
     return 'https://www.ncpssd.org/Literature/articlelist?sType=0&search=' + encodeURIComponent(b64utf8(expr));
   }
 
+  /* ---------------- 站内短文弹窗（78% 居中，带进出场动画） ---------------- */
+  var reader = $('#reader');
+  var readerPanel = $('#readerPanel');
+  var readerScroll = $('#readerScroll');
+  var readerMeta = $('#readerMeta');
+  var readerTitle = $('#readerTitle');
+  var readerByline = $('#readerByline');
+  var readerBody = $('#readerBody');
+  var readerFoot = $('#readerFoot');
+  var readerOpen = false;
+  var readerTimer = null;
+  var readerSettleTimer = null;
+  var lastFocus = null;
+
+  function openReader(f, b) {
+    if (!b || !b.body || !b.body.length) return;
+    lastFocus = document.activeElement;
+    readerMeta.textContent = '站内阅读 · 短文';
+    readerTitle.textContent = b.t;
+    readerByline.textContent = (b.a || f.name) + ' · ' + (b.y || '');
+    readerBody.innerHTML = b.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    readerFoot.textContent = b.foot || '节选 · 全文可在检索结果中查阅。';
+
+    clearTimeout(readerTimer);
+    reader.hidden = false;
+    void reader.offsetWidth;
+    reader.classList.add('is-open');
+    root.classList.add('reader-open');
+    readerOpen = true;
+    readerScroll.scrollTop = 0;
+    try { readerPanel.focus({ preventScroll: true }); } catch (e) { readerPanel.focus(); }
+    /* 兜底：若过渡动画被节流卡在初始帧，700ms 后直接落到终态，保证弹窗一定可见 */
+    clearTimeout(readerSettleTimer);
+    readerSettleTimer = setTimeout(function () {
+      if (!readerOpen) return;
+      if (parseFloat(getComputedStyle(readerPanel).opacity) < 0.99) {
+        reader.classList.add('is-settled');
+      }
+    }, 700);
+  }
+
+  function closeReader(instant) {
+    if (!readerOpen) return;
+    readerOpen = false;
+    clearTimeout(readerSettleTimer);
+    if (reader.classList.contains('is-settled')) {
+      reader.classList.remove('is-settled');
+      void readerPanel.offsetWidth;
+    }
+    reader.classList.remove('is-open');
+    root.classList.remove('reader-open');
+    clearTimeout(readerTimer);
+    if (instant) {
+      reader.hidden = true;
+    } else {
+      readerTimer = setTimeout(function () { reader.hidden = true; }, reduced ? 0 : 420);
+    }
+    if (lastFocus && lastFocus.focus) {
+      try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
+    }
+    lastFocus = null;
+  }
+
+  worksList.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('[data-read]') : null;
+    if (!btn || !current) return;
+    var idx = parseInt(btn.getAttribute('data-read'), 10);
+    var b = current.books[idx];
+    if (b && b.body) { e.preventDefault(); openReader(current, b); }
+  });
+  $('#readerClose').addEventListener('click', function () { closeReader(); });
+  reader.addEventListener('click', function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains('reader__scrim')) closeReader();
+  });
+  reader.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var items = readerPanel.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])');
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === readerPanel)) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  });
+
   /* ---------------- 人物页渲染 ---------------- */
   function esc(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -111,14 +198,21 @@
     bioBox.innerHTML = f.bio.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
 
     worksList.innerHTML = '';
-    f.books.forEach(function (b) {
+    f.books.forEach(function (b, idx) {
       var li = document.createElement('li');
-      li.innerHTML =
-        '<a class="work" href="' + esc(searchUrl(b)) + '" target="_blank" rel="noopener noreferrer">' +
-          '<span class="work__t">' + esc(b.t) + '</span>' +
-          '<span class="work__y">' + esc(b.y) + '</span>' +
-          '<svg class="work__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"></path></svg>' +
-        '</a>';
+      var read = !!(b.body && b.body.length);
+      var inner =
+        '<span class="work__t">' + esc(b.t) + '</span>' +
+        (read ? '<span class="work__badge">站内</span>' : '') +
+        '<span class="work__y">' + esc(b.y) + '</span>' +
+        (read
+          ? '<svg class="work__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>'
+          : '<svg class="work__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"></path></svg>');
+      if (read) {
+        li.innerHTML = '<button class="work work--read" type="button" data-read="' + idx + '" aria-haspopup="dialog">' + inner + '</button>';
+      } else {
+        li.innerHTML = '<a class="work" href="' + esc(searchUrl(b)) + '" target="_blank" rel="noopener noreferrer">' + inner + '</a>';
+      }
       worksList.appendChild(li);
     });
     workCount.textContent = f.books.length + ' 部';
@@ -166,13 +260,16 @@
 
   /* ---------------- 路由 ---------------- */
   function route() {
+    if (readerOpen) closeReader(true);
     var key = (location.hash || '').replace(/^#\/?/, '').trim();
     if (key) showFigure(key); else showHome();
   }
   window.addEventListener('hashchange', route);
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && current) location.hash = '#/';
+    if (e.key !== 'Escape') return;
+    if (readerOpen) { closeReader(); return; }
+    if (current) location.hash = '#/';
   });
 
   route();
