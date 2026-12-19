@@ -88,12 +88,24 @@
   <div class="reader__scrim" data-close></div>
   <section class="reader__panel" id="readerPanel" role="dialog" aria-modal="true" aria-labelledby="readerTitle" tabindex="-1">
     <header class="reader__bar">
-      <div class="reader__meta" id="readerMeta"></div>
-      <button class="icon-btn reader__close" id="readerClose" type="button" aria-label="关闭阅读窗口">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M6 6l12 12M18 6L6 18"></path>
-        </svg>
-      </button>
+      <div class="reader__left">
+        <div class="traffic" aria-hidden="false">
+          <button class="traffic__dot traffic__dot--close" id="readerClose" type="button" aria-label="关闭阅读窗口">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"></path></svg>
+          </button>
+          <span class="traffic__dot traffic__dot--min" aria-hidden="true">
+            <svg viewBox="0 0 12 12"><path d="M2.6 6h6.8"></path></svg>
+          </span>
+          <span class="traffic__dot traffic__dot--max" aria-hidden="true">
+            <svg viewBox="0 0 12 12"><path d="M3 6h6M6 3v6"></path></svg>
+          </span>
+        </div>
+        <div class="reader__meta" id="readerMeta"></div>
+      </div>
+      <div class="reader__win">
+        <span class="reader__wintitle" id="readerWinTitle"></span>
+        <span class="reader__winby" id="readerWinBy"></span>
+      </div>
     </header>
     <div class="reader__scroll" id="readerScroll">
       <article class="reader__article">
