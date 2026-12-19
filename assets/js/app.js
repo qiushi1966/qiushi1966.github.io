@@ -48,7 +48,7 @@
     if (persist) { try { localStorage.setItem(THEME_KEY, name); } catch (e) {} }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', name === 'dark' ? '#000000' : '#fbfbfd');
-    if (typeof dm !== 'undefined' && dm && dm.running) dmBuildSprites();
+    if (typeof dm !== 'undefined' && dm && dm.canvas) dmBuildSprites();
     if (typeof dmSet !== 'undefined' && dmSet) dmSyncSetUI(false);
   }
 
@@ -169,7 +169,7 @@
     W: 0, H: 0, alpha: 0.09, size: 16, itemGap: 24,
     atlas: null, sprites: [], lanes: null, artRect: null,
     mask: null, maskLoading: false, maskFailed: false,
-    last: 0, home: false
+    last: 0, home: false, inView: true
   };
   var dmHomeTimer = null;
   var dmResizeTimer = null;
@@ -191,6 +191,7 @@
 
   /* 把所有弹幕文字渲染进一张图集 Canvas（单张位图，比几十个小 canvas 省内存） */
   function dmBuildSprites(size) {
+    dm.spriteTheme = root.getAttribute('data-theme');
     var color = dmEffColor();
     size = size || dm.size || 16;
     dm.size = size;
@@ -408,7 +409,7 @@
   }
 
   function dmStart() {
-    if (!dmOn || reduced || !dm.home || !dmBox || dm.running) return;
+    if (!dmOn || reduced || !dm.home || !dmBox || dm.running || !dm.inView) return;
     if (!dm.canvas) {
       dm.canvas = document.createElement('canvas');
       dm.canvas.setAttribute('aria-hidden', 'true');
@@ -451,6 +452,26 @@
     }
     dm.W = 0; dm.H = 0;
     dm.last = 0;
+  }
+
+  /* 滚到第二屏歌词时只暂停 rAF（保留画布与轨道），滚回第一屏立即接着跑；切后台同理 */
+  function dmPause() {
+    if (!dm.running) return;
+    dm.running = false;
+    dm.gen++;
+    if (dm.raf) cancelAnimationFrame(dm.raf);
+    dm.raf = 0;
+  }
+  function dmResume() {
+    if (dm.running || !dmOn || reduced || !dm.home || !dm.inView || !dmBox || !dm.canvas) return;
+    dmResize();
+    if (!dm.mask && !dm.maskFailed) dmLoadMask(dm.gen);
+    if (dm.spriteTheme && dm.spriteTheme !== root.getAttribute('data-theme')) dmBuildSprites(dm.size);
+    var gen = ++dm.gen;
+    dm.last = 0;
+    dm.running = true;
+    dmPaint(0);
+    dm.raf = requestAnimationFrame(function (t) { dmTick(gen, t); });
   }
 
   function dmSync() {
@@ -501,17 +522,35 @@
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
-      if (dm.running) {
-        dm.running = false;
-        dm.gen++;
-        if (dm.raf) cancelAnimationFrame(dm.raf);
-        dm.raf = 0;
-      }
-    } else if (dm.home && dmOn && !dm.running) {
-      dmStart();
+      dmPause();
+    } else if (dm.home && dmOn && dm.inView) {
+      if (dm.canvas) dmResume(); else dmStart();
     }
   });
   window.addEventListener('pagehide', function () { if (dm.running) dmStop(); });
+
+  /* 弹幕只在第一屏可见区域运行：滚到《国际歌》歌词处暂停绘制，回到顶部继续 */
+  var homeHeroEl = $('#homeHero');
+  function syncDmView() {
+    if (!dm.home || !homeHeroEl) return;
+    var h = homeHeroEl.offsetHeight || window.innerHeight;
+    var inView = window.pageYOffset < h - 80;
+    if (inView === dm.inView) return;
+    dm.inView = inView;
+    if (inView) { if (dm.canvas) dmResume(); else dmStart(); }
+    else dmPause();
+  }
+  window.addEventListener('scroll', syncDmView, { passive: true });
+
+  /* 第一屏底部的“国际歌”提示：平滑滚到第二屏 */
+  (function wireScrollHint() {
+    var hint = $('#scrollHint'), sec = $('#anthem');
+    if (!hint || !sec) return;
+    hint.addEventListener('click', function () {
+      try { sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); }
+      catch (e) { sec.scrollIntoView(); }
+    });
+  })();
 
   /* ---------------- 弹幕设置面板（长按弹幕按钮弹出，改动实时预览） ---------------- */
   var dmSet = $('#dmSet');
@@ -529,7 +568,7 @@
   /* 文字/布局变化：重新挑字号分轨、重建图集与轨道 */
   function dmRelayout() {
     dmApplyText();
-    if (!dm.running || !dm.canvas) return;
+    if (!dm.canvas || !dm.ctx) return;
     var lay = dmChooseLayout();
     if (!lay) return;
     dmBuildSprites(lay.size);
@@ -538,7 +577,7 @@
   }
   /* 颜色变化：只重建图集，轨道保持不动 */
   function dmRepaintSprites() {
-    if (!dm.running || !dm.canvas) return;
+    if (!dm.canvas || !dm.ctx) return;
     dmBuildSprites(dm.size);
     dmPaint(0);
   }
@@ -617,7 +656,7 @@
       dmOpacity.value = String(dmCfg.opacity);
       dmOpacityVal.textContent = Math.round(dmCfg.opacity * 100) + '%';
       dmSaveCfg();
-      if (dm.running) dmPaint(0);    /* 不透明度在绘制时应用，立刻重画一帧即可 */
+      if (dm.canvas) dmPaint(0);     /* 不透明度在绘制时应用，立刻重画一帧即可 */
     });
     dmColor.addEventListener('input', function () {
       dmCfg.color = /^#[0-9a-fA-F]{6}$/.test(dmColor.value) ? dmColor.value.toLowerCase() : '';
@@ -1313,6 +1352,7 @@
     document.title = 'Internationale';
     enterView(viewHome);
     window.scrollTo(0, 0);
+    dm.inView = true;
     dm.home = true;
     dmSync();
   }
