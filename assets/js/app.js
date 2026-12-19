@@ -6,7 +6,8 @@
    人物生平和书目全部来自 books.js。
    站内文章全文按篇拆分为 assets/js/full/<人物>/NN.js，由 FULL_INDEX 索引；
    点击后窗口立即弹出并显示加载态，全文按需载入后无跳动替换（空暇时也会提前载入）。
-   阅读窗口支持：78% 居中 / 绿灯全屏 / 黄灯最小化为右下角药丸 / 红灯关闭。
+   阅读窗口支持：78% 居中 / 绿灯全屏 / 黄灯最小化为右下角迷你窗口托盘
+   （托盘最多同时收 3 篇，超出时最旧的一篇自动关闭；点哪个迷你窗口就还原哪篇）。
    其余超大书籍新标签页打开对应检索结果（官方学术库 / 公版书库）。
    ========================================================= */
 (function () {
@@ -99,7 +100,7 @@
     return 'https://www.ncpssd.org/Literature/articlelist?sType=0&search=' + encodeURIComponent(b64utf8(expr));
   }
 
-  /* ---------------- 站内文章弹窗：78% 窗口 / 全屏 / 药丸最小化 ---------------- */
+  /* ---------------- 站内文章弹窗：78% 窗口 / 全屏 / 托盘最小化 ---------------- */
   var reader = $('#reader');
   var readerPanel = $('#readerPanel');
   var readerScroll = $('#readerScroll');
@@ -110,21 +111,23 @@
   var readerByline = $('#readerByline');
   var readerBody = $('#readerBody');
   var readerFoot = $('#readerFoot');
-  var readerPill = $('#readerPill');
-  var readerPillTitle = $('#readerPillTitle');
   var readerMin = $('#readerMin');
   var readerMax = $('#readerMax');
+  var dock = $('#readerDock');
 
-  var readerOpen = false;
-  var readerMode = 'normal';      // normal | full | mini
-  var readerBook = null;          // { f, b }
+  var MAX_MINI = 3;
+  var readerOpen = false;        // 当前是否有在屏阅读窗口
+  var readerMode = 'normal';     // normal | full
+  var readerBook = null;         // { f, b } 当前在屏阅读的文章
   var readerRenderToken = 0;
   var readerTimer = null;
   var readerSettleTimer = null;
   var miniTimer = null;
   var miniUiTimer = null;
-  var wasFullBeforeMini = false;
+  var dockHideTimer = null;
   var lastFocus = null;
+  var minis = [];                // 已最小化的窗口：{ id, rec, full, scrollTop }
+  var miniSeq = 0;
 
   var fullState = {};
   var fullQueue = {};
@@ -171,8 +174,8 @@
     var i = 0;
     function next() {
       if (token !== prefetchToken) return;
-      /* 正在阅读时不抢主线程，最小化或关闭后继续 */
-      if (readerOpen && readerMode !== 'mini') { idle(next, 900); return; }
+      /* 正在阅读时不抢主线程，关窗或最小化后继续 */
+      if (readerOpen) { idle(next, 900); return; }
       while (i < titles.length) {
         var src = map[titles[i++]];
         if (!fullState[src]) {
@@ -242,7 +245,7 @@
   }
 
   /* 等弹窗动画起跑后再把大段正文放进 DOM，避免阻塞第一帧过渡 */
-  function scheduleFill(rec) {
+  function scheduleFill(rec, scrollTop) {
     var token = ++readerRenderToken;
     var ran = false;
     function run() {
@@ -255,6 +258,13 @@
       renderArticleBody(body);
       readerFoot.hidden = false;
       readerFoot.textContent = FULL_FOOT[rec.f.key] || '全文';
+      /* 从托盘还原时回到最小化前的阅读进度 */
+      if (scrollTop) {
+        readerScroll.scrollTop = scrollTop;
+        requestAnimationFrame(function () {
+          if (readerOpen && readerBook === rec) readerScroll.scrollTop = scrollTop;
+        });
+      }
     }
     requestAnimationFrame(function () { requestAnimationFrame(run); });
     setTimeout(run, 150);
@@ -278,11 +288,8 @@
     readerPanel.style.transform = '';
     readerPanel.style.transition = '';
     readerPanel.style.transformOrigin = '';
-    if (readerPill) {
-      readerPill.classList.remove('is-on');
-      readerPill.setAttribute('aria-hidden', 'true');
-      readerPill.tabIndex = -1;
-    }
+    readerPanel.style.borderRadius = '';
+    readerPanel.style.opacity = '';
     root.classList.remove('reader-open');
   }
 
@@ -297,14 +304,37 @@
     readerMax.setAttribute('aria-pressed', 'false');
   }
 
+  /* 兜底：若过渡动画被节流卡在初始帧，700ms 后直接落到终态，保证弹窗一定可见 */
+  function armSettle() {
+    clearTimeout(readerSettleTimer);
+    readerSettleTimer = setTimeout(function () {
+      if (!readerOpen) return;
+      if (parseFloat(getComputedStyle(readerPanel).opacity) < 0.99) {
+        reader.classList.add('is-settled');
+      }
+    }, 700);
+  }
+
+  function applyModeUi() {
+    var full = readerMode === 'full';
+    readerMax.setAttribute('aria-label', full ? '还原窗口' : '进入全屏');
+    readerMax.setAttribute('aria-pressed', full ? 'true' : 'false');
+    readerMeta.textContent = full ? '全屏阅读' : '站内阅读';
+  }
+
+  /* 托盘在阅读窗口打开时淡出，关窗 / 最小化后重新出现 */
+  function syncDockAway() {
+    dock.classList.toggle('is-away', readerOpen);
+  }
+
   function openReader(f, b) {
     if (!hasInSite(f, b)) return;
+    if (readerOpen) closeReader(true);
     resetReaderVisual();
     reader.hidden = true;
 
     var rec = { f: f, b: b };
     readerBook = rec;
-    wasFullBeforeMini = false;
     lastFocus = document.activeElement;
     setHeader(f, b);
     readerScroll.scrollTop = 0;
@@ -319,24 +349,16 @@
     readerMode = 'normal';
     readerOpen = true;
     root.classList.add('reader-open');
+    syncDockAway();
     try { readerPanel.focus({ preventScroll: true }); } catch (e) { readerPanel.focus(); }
 
     if (body && body.length) scheduleFill(rec);
     else startLoad(rec);
-
-    /* 兜底：若过渡动画被节流卡在初始帧，700ms 后直接落到终态，保证弹窗一定可见 */
-    clearTimeout(readerSettleTimer);
-    readerSettleTimer = setTimeout(function () {
-      if (!readerOpen || readerMode === 'mini') return;
-      if (parseFloat(getComputedStyle(readerPanel).opacity) < 0.99) {
-        reader.classList.add('is-settled');
-      }
-    }, 700);
+    armSettle();
   }
 
   function closeReader(instant) {
     if (!readerOpen) return;
-    var visible = readerMode !== 'mini';
     readerOpen = false;
     readerBook = null;
     readerRenderToken++;
@@ -344,7 +366,6 @@
     clearTimeout(miniTimer);
     clearTimeout(miniUiTimer);
     readerMode = 'normal';
-    wasFullBeforeMini = false;
 
     if (reader.classList.contains('is-settled')) {
       reader.classList.remove('is-settled');
@@ -352,17 +373,17 @@
     }
     reader.classList.remove('is-full', 'is-mini', 'is-mini-done');
     readerPanel.style.transform = '';
-    readerPill.classList.remove('is-on');
-    readerPill.setAttribute('aria-hidden', 'true');
-    readerPill.tabIndex = -1;
+    readerPanel.style.borderRadius = '';
+    readerPanel.style.opacity = '';
     readerMeta.textContent = '站内阅读';
     readerMax.setAttribute('aria-label', '进入全屏');
     readerMax.setAttribute('aria-pressed', 'false');
     reader.classList.remove('is-open');
     root.classList.remove('reader-open');
+    syncDockAway();
 
     clearTimeout(readerTimer);
-    if (instant || !visible) {
+    if (instant) {
       reader.hidden = true;
     } else {
       readerTimer = setTimeout(function () { reader.hidden = true; }, reduced ? 0 : 420);
@@ -375,7 +396,7 @@
 
   /* 绿灯：78% 窗口 ↔ 全屏。用 FLIP：布局瞬间切到目标尺寸，再以合成层 transform 补间 */
   function setFullscreen(on) {
-    if (!readerOpen || readerMode === 'mini') return;
+    if (!readerOpen) return;
     var want = typeof on === 'boolean' ? on : readerMode !== 'full';
     if ((readerMode === 'full') === want) return;
 
@@ -395,79 +416,241 @@
     readerPanel.style.transition = '';
     readerPanel.style.transform = '';
 
-    readerMax.setAttribute('aria-label', want ? '还原窗口' : '进入全屏');
-    readerMax.setAttribute('aria-pressed', want ? 'true' : 'false');
-    readerMeta.textContent = want ? '全屏阅读' : '站内阅读';
+    applyModeUi();
   }
 
-  /* 黄灯：窗口整体缩成右下角药丸，页面恢复可滚动、可点击 */
+  /* ---------------- 黄灯：最小化为右下角托盘里的迷你窗口 ---------------- */
+  function buildMiniItem(m) {
+    var item = document.createElement('div');
+    item.className = 'dock__item';
+    item.setAttribute('data-mini', m.id);
+
+    var card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'dock__card';
+    card.title = m.rec.b.t + ' · ' + (m.rec.b.a || m.rec.f.name) + ' · ' + (m.rec.b.y || '');
+    card.setAttribute('aria-label', '还原阅读：' + m.rec.b.t + '（' + (m.rec.b.a || m.rec.f.name) + '）');
+    card.innerHTML =
+      '<span class="dock__title"><span class="dock__track"><span class="dock__t"></span></span></span>';
+    card.querySelector('.dock__t').textContent = m.rec.b.t;
+
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'dock__x';
+    x.setAttribute('aria-label', '关闭：' + m.rec.b.t);
+    x.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"></path></svg>';
+
+    item.appendChild(card);
+    item.appendChild(x);
+    return item;
+  }
+
+  /* 标题放不下时复制一份，像跑马灯一样首尾相接循环滚动 */
+  function setupDockTitle(item) {
+    var box = item.querySelector('.dock__title');
+    var track = item.querySelector('.dock__track');
+    var first = item.querySelector('.dock__t');
+    if (!box || !track || !first) return;
+    if (box.scrollWidth <= box.clientWidth + 1) return;   /* 放得下：静止显示 */
+    var dup = document.createElement('span');
+    dup.className = 'dock__t';
+    dup.setAttribute('aria-hidden', 'true');
+    dup.textContent = first.textContent;
+    track.appendChild(dup);
+    track.classList.add('is-marquee');
+    box.classList.add('is-scrolling');
+    var one = track.scrollWidth / 2;                     /* 单份宽度（含两段之间的间隔） */
+    track.style.animationDuration = Math.max(4, one / 36).toFixed(2) + 's';
+  }
+
+  function miniItem(id) {
+    return dock.querySelector('[data-mini="' + id + '"]');
+  }
+
+  /* 重建托盘：剩下的卡片用 FLIP 滑到新位置；measureId 对应的卡片先隐形占位并返回它的落点 */
+  function renderDock(measureId) {
+    var prev = {};
+    Array.prototype.forEach.call(dock.children, function (el) {
+      prev[el.getAttribute('data-mini')] = el.getBoundingClientRect();
+    });
+    dock.textContent = '';
+    var measured = null;
+    minis.forEach(function (m) {
+      var item = buildMiniItem(m);
+      dock.appendChild(item);
+      if (m.id === measureId) measured = item;
+    });
+    clearTimeout(dockHideTimer);
+    if (!minis.length) {
+      dock.classList.remove('is-on', 'is-away');
+      dockHideTimer = setTimeout(function () {
+        if (!minis.length) dock.hidden = true;
+      }, 300);
+      return null;
+    }
+    dock.hidden = false;
+    void dock.offsetWidth;
+    dock.classList.add('is-on');
+    dock.classList.toggle('is-away', readerOpen);
+    Array.prototype.forEach.call(dock.children, setupDockTitle);
+
+    var target = null;
+    if (measured) {
+      target = measured.getBoundingClientRect();
+      measured.classList.add('is-pre');
+    }
+    Array.prototype.forEach.call(dock.children, function (el) {
+      if (el === measured) return;
+      var oldR = prev[el.getAttribute('data-mini')];
+      if (!oldR) {
+        el.classList.add('is-pre');
+        void el.offsetWidth;
+        el.classList.remove('is-pre');
+        return;
+      }
+      var newR = el.getBoundingClientRect();
+      var dx = oldR.left - newR.left;
+      var dy = oldR.top - newR.top;
+      if (dx || dy) {
+        el.style.transition = 'none';
+        el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        void el.offsetWidth;
+        el.style.transition = '';
+        el.style.transform = '';
+      }
+    });
+    return target;
+  }
+
+  /* 黄灯：窗口收进右下角托盘里的迷你窗口（矩形小窗，不再变圆弧）；页面恢复可滚动、可点击 */
   function minimizeReader() {
-    if (!readerOpen || readerMode === 'mini') return;
-    wasFullBeforeMini = readerMode === 'full';
+    if (!readerOpen) return;
     var rec = readerBook;
-    readerPillTitle.textContent = rec ? rec.b.t : '阅读窗口';
-    readerPill.setAttribute('aria-label', '恢复阅读窗口：' + (rec ? rec.b.t : ''));
-
+    var wasFull = readerMode === 'full';
+    var scrollTop = readerScroll.scrollTop;
     var pr = readerPanel.getBoundingClientRect();
-    /* 药丸此刻透明但已在右下角布局；先去掉它自身的入场位移再量最终位置 */
-    readerPill.style.transition = 'none';
-    if (!readerPill.classList.contains('is-on')) readerPill.style.transform = 'none';
-    var tr = readerPill.getBoundingClientRect();
-    readerPill.style.transition = '';
-    readerPill.style.transform = '';
-
-    var dx = (tr.left + tr.width / 2) - (pr.left + pr.width / 2);
-    var dy = (tr.top + tr.height / 2) - (pr.top + pr.height / 2);
-    var sx = tr.width / pr.width;
-    var sy = tr.height / pr.height;
 
     clearTimeout(readerSettleTimer);
-    reader.classList.remove('is-settled');
-    reader.classList.add('is-mini');
-    readerMode = 'mini';
-    readerPanel.style.transformOrigin = 'center center';
-    readerPanel.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')';
+    clearTimeout(readerTimer);
+    clearTimeout(miniTimer);
+    clearTimeout(miniUiTimer);
+
+    /* 托盘最多 3 篇：再最小化第 4 篇时，自动收掉最旧的一篇 */
+    while (minis.length >= MAX_MINI) minis.shift();
+    var m = { id: ++miniSeq, rec: rec, full: wasFull, scrollTop: scrollTop };
+    minis.push(m);
+
+    readerOpen = false;
+    readerBook = null;
+    readerRenderToken++;
+    readerMode = 'normal';
     root.classList.remove('reader-open');
 
-    clearTimeout(miniTimer);
-    clearTimeout(miniUiTimer);
-    if (reduced) {
-      reader.classList.add('is-mini-done');
-      readerPill.classList.add('is-on');
-      readerPill.removeAttribute('aria-hidden');
-      readerPill.tabIndex = 0;
-      return;
+    var target = renderDock(m.id);
+
+    reader.classList.remove('is-settled');
+    reader.classList.add('is-mini');
+    readerPanel.style.transformOrigin = 'center center';
+    if (target) {
+      var dx = (target.left + target.width / 2) - (pr.left + pr.width / 2);
+      var dy = (target.top + target.height / 2) - (pr.top + pr.height / 2);
+      var sx = target.width / pr.width;
+      var sy = target.height / pr.height;
+      readerPanel.style.transform =
+        'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')';
     }
-    /* 先让窗口缩向药丸，药丸随后浮现，最后隐藏窗口层 */
-    miniUiTimer = setTimeout(function () {
-      if (readerMode !== 'mini') return;
-      readerPill.classList.add('is-on');
-      readerPill.removeAttribute('aria-hidden');
-      readerPill.tabIndex = 0;
-    }, 360);
-    miniTimer = setTimeout(function () {
-      if (readerMode !== 'mini') return;
+
+    function finish() {
+      var it = miniItem(m.id);
+      if (it) it.classList.remove('is-pre');
+      if (readerOpen) return;             /* 期间又打开了别的窗口，不覆盖新状态 */
       reader.classList.add('is-mini-done');
-    }, 520);
+      reader.classList.remove('is-full');
+      readerPanel.style.transform = '';
+      readerPanel.style.transformOrigin = '';
+    }
+    if (reduced || !target) { finish(); return; }
+    /* 窗口先缩向迷你窗口，卡片随后浮现，最后隐藏窗口层 */
+    miniUiTimer = setTimeout(function () {
+      var it = miniItem(m.id);
+      if (it) it.classList.remove('is-pre');
+    }, 380);
+    miniTimer = setTimeout(finish, 560);
   }
 
-  /* 点击药丸：从右下角平滑放大回原来的窗口（若最小化前是全屏则回到全屏） */
-  function restoreReader() {
-    if (!readerOpen || readerMode !== 'mini') return;
-    clearTimeout(miniTimer);
-    clearTimeout(miniUiTimer);
-    readerPill.classList.remove('is-on');
-    readerPill.setAttribute('aria-hidden', 'true');
-    readerPill.tabIndex = -1;
-    reader.classList.remove('is-mini-done');
-    void readerPanel.offsetWidth;
-    reader.classList.remove('is-mini');
-    readerMode = wasFullBeforeMini ? 'full' : 'normal';
-    root.classList.add('reader-open');
-    void readerPanel.offsetWidth;
+  /* 从迷你窗口平滑放大还原（最小化前是全屏就还原成全屏，并回到原阅读位置） */
+  function openFromMini(m, from) {
+    resetReaderVisual();
+    reader.hidden = true;
+
+    var rec = m.rec;
+    readerBook = rec;
+    setHeader(rec.f, rec.b);
+    readerScroll.scrollTop = 0;
+    readerFoot.hidden = true;
+    var body = fullBody(rec.b);
+    if (body && body.length) clearBody(); else showLoading();
+
+    reader.classList.remove('is-open', 'is-mini', 'is-mini-done', 'is-settled');
+    reader.classList.toggle('is-full', !!m.full);
+    readerMode = m.full ? 'full' : 'normal';
+    applyModeUi();
+
+    /* 目标布局（无过渡、无基础位移） */
+    readerPanel.style.transition = 'none';
+    readerPanel.style.transform = 'none';
+    readerPanel.style.transformOrigin = 'center center';
+    reader.hidden = false;
+    var to = readerPanel.getBoundingClientRect();
+
+    /* 起点 = 迷你窗口的位置与大小 */
+    var dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+    var dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+    var sx = from.width / to.width;
+    var sy = from.height / to.height;
+    readerPanel.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')';
+    readerPanel.style.borderRadius = '16px';
+    readerPanel.style.opacity = '1';
+    void reader.offsetWidth;
+
+    readerPanel.style.transition = '';
     readerPanel.style.transform = '';
-    wasFullBeforeMini = false;
+    readerPanel.style.transformOrigin = '';
+    readerPanel.style.borderRadius = '';
+    readerPanel.style.opacity = '';
+    reader.classList.add('is-open');
+    readerOpen = true;
+    root.classList.add('reader-open');
+    syncDockAway();
+
     try { readerPanel.focus({ preventScroll: true }); } catch (e) { readerPanel.focus(); }
+    if (body && body.length) scheduleFill(rec, m.scrollTop || 0);
+    else startLoad(rec);
+    armSettle();
+  }
+
+  function restoreMini(id) {
+    var idx = -1;
+    for (var i = 0; i < minis.length; i++) if (minis[i].id === id) { idx = i; break; }
+    if (idx < 0) return;
+    if (readerOpen) closeReader(true);
+    var m = minis[idx];
+    var item = miniItem(m.id);
+    var from = item ? item.getBoundingClientRect() : null;
+    minis.splice(idx, 1);
+    renderDock();
+    if (!from) { openReader(m.rec.f, m.rec.b); return; }
+    openFromMini(m, from);
+  }
+
+  function closeMini(id) {
+    for (var i = 0; i < minis.length; i++) {
+      if (minis[i].id === id) {
+        minis.splice(i, 1);
+        renderDock();
+        return;
+      }
+    }
   }
 
   worksList.addEventListener('click', function (e) {
@@ -496,12 +679,26 @@
   $('#readerClose').addEventListener('click', function () { closeReader(); });
   readerMin.addEventListener('click', minimizeReader);
   readerMax.addEventListener('click', function () { setFullscreen(); });
-  readerPill.addEventListener('click', restoreReader);
+  dock.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var x = t.closest('.dock__x');
+    if (x) {
+      var it = x.closest('[data-mini]');
+      if (it) closeMini(parseInt(it.getAttribute('data-mini'), 10));
+      return;
+    }
+    var card = t.closest('.dock__card');
+    if (card) {
+      var it2 = card.closest('[data-mini]');
+      if (it2) restoreMini(parseInt(it2.getAttribute('data-mini'), 10));
+    }
+  });
   reader.addEventListener('click', function (e) {
     if (e.target && e.target.classList && e.target.classList.contains('reader__scrim')) closeReader();
   });
   reader.addEventListener('keydown', function (e) {
-    if (e.key !== 'Tab' || readerMode === 'mini') return;
+    if (e.key !== 'Tab') return;
     var items = readerPanel.querySelectorAll('button, [href], [tabindex]:not([tabindex="-1"])');
     if (!items.length) return;
     var first = items[0], last = items[items.length - 1];
@@ -597,7 +794,6 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (readerOpen) {
-      if (readerMode === 'mini') { restoreReader(); return; }
       if (readerMode === 'full') { setFullscreen(false); return; }
       closeReader();
       return;
