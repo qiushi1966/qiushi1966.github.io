@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="256x256" href="assets/img/favicon-256.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/site.css?v=20261219k">
+<link rel="stylesheet" href="assets/css/site.css?v=20261219l">
 <script>
 /* 先定主题，避免闪白 */
 (function () {
@@ -62,7 +62,80 @@
       </div>
     </div>
 
-    <!-- ============ 第二屏：《国际歌》全词（六段 + 副歌） ============ -->
+    <!-- ============ 第二屏：与毛主席对话 ============ -->
+    <section class="talk" id="talk" aria-labelledby="talkTitle">
+      <header class="talk__head">
+        <p class="talk__eyebrow">CONVERSATION</p>
+        <h2 class="talk__title" id="talkTitle">与毛主席对话</h2>
+        <p class="talk__sub">以毛泽东同志的思想方法与口吻，同你谈今论古。</p>
+      </header>
+
+      <div class="talk__card">
+        <div class="talk__bar">
+          <div class="talk__who">
+            <span class="talk__seal" aria-hidden="true">毛</span>
+            <div class="talk__id">
+              <span class="talk__name">毛泽东</span>
+              <span class="talk__status" id="talkStatus"><i></i><span id="talkStatusText">在线 · 实事求是</span></span>
+            </div>
+          </div>
+          <div class="talk__tools">
+            <button class="talk__tool" id="talkClear" type="button" aria-label="清空对话" title="清空对话">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.8h5V7M6.4 7l.9 12.2h9.4L17.6 7M10.2 10.6v5.6M13.8 10.6v5.6"></path></svg>
+            </button>
+            <button class="talk__tool" id="talkApiBtn" type="button" aria-label="接口设置" title="接口设置" aria-expanded="false" aria-controls="talkApi">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"></circle><path d="M19.2 12a7.2 7.2 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7.4 7.4 0 0 0-2.1-1.2L14.3 3h-4l-.4 2.7a7.4 7.4 0 0 0-2.1 1.2l-2.3-1-2 3.4 2 1.5a7.2 7.2 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7.4 7.4 0 0 0 2.1 1.2l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 2.1-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="talk__log" id="talkLog" role="log" aria-live="polite">
+          <div class="msg msg--ai msg--greet">
+            <span class="msg__avatar" aria-hidden="true">毛</span>
+            <div class="msg__bubble"><p>同志，你来得正好。这年头我是看过的。你问我现在这世道怎样？先别急着下结论。你把具体的事讲给我听：工人、农民、学生、打工的后生们日子过得如何，谁拿大头，谁在底下出力？讲事实，我们一道调查研究。</p></div>
+          </div>
+        </div>
+
+        <div class="talk__quick" id="talkQuick">
+          <button class="talk__chip" type="button">今天的工人农民，日子过得怎么样？</button>
+          <button class="talk__chip" type="button">怎么看人工智能带来的变化？</button>
+          <button class="talk__chip" type="button">年轻人应该多读些什么书？</button>
+        </div>
+
+        <form class="talk__form" id="talkForm">
+          <textarea class="talk__input" id="talkInput" rows="1" maxlength="1000" placeholder="说点什么，或者先讲讲你身边的事…" aria-label="输入消息"></textarea>
+          <button class="talk__send" id="talkSend" type="submit" aria-label="发送">
+            <svg class="ico-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>
+            <svg class="ico-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"></rect></svg>
+          </button>
+        </form>
+
+        <div class="talk__api" id="talkApi" hidden>
+          <div class="talk__api-grid">
+            <label class="talk__field talk__field--wide">
+              <span>API 地址</span>
+              <input id="talkApiUrl" type="url" placeholder="OpenAI 兼容接口或反代地址，如 https://…/chat/completions" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="talk__field">
+              <span>模型</span>
+              <input id="talkApiModel" type="text" placeholder="如 openai / glm-4-flash" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="talk__field">
+              <span>API Key</span>
+              <input id="talkApiKey" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <p class="talk__api-hint">支持 OpenAI 兼容的 Chat Completions 接口（默认免密通道，无需填写 Key）。智谱 GLM-4-Flash 需经反代转发，见 worker/worker.js；设置只保存在本机浏览器。</p>
+          <div class="talk__api-actions">
+            <button type="button" class="talk__api-save" id="talkApiSave">保存</button>
+            <button type="button" class="talk__api-close" id="talkApiClose">收起</button>
+          </div>
+        </div>
+      </div>
+      <p class="talk__note">对话内容由 AI 生成，仅作角色扮演与思想交流，并非历史本人言论。</p>
+    </section>
+
+    <!-- ============ 第三屏：《国际歌》全词（六段 + 副歌） ============ -->
     <section class="anthem" id="anthem" aria-labelledby="anthemTitle">
       <header class="anthem__head">
         <p class="anthem__eyebrow">L’INTERNATIONALE</p>
@@ -330,6 +403,7 @@
 
 <script src="assets/js/books.js"></script>
 <script src="assets/js/full/index.js"></script>
-<script src="assets/js/app.js?v=20261219k"></script>
+<script src="assets/js/app.js?v=20261219l"></script>
+<script src="assets/js/chat.js?v=20261219l"></script>
 </body>
 </html>
