@@ -94,12 +94,13 @@
           <button class="traffic__dot traffic__dot--close" id="readerClose" type="button" aria-label="关闭阅读窗口">
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.2 3.2l5.6 5.6M8.8 3.2L3.2 8.8"></path></svg>
           </button>
-          <span class="traffic__dot traffic__dot--min" aria-hidden="true">
-            <svg viewBox="0 0 12 12"><path d="M2.6 6h6.8"></path></svg>
-          </span>
-          <span class="traffic__dot traffic__dot--max" aria-hidden="true">
-            <svg viewBox="0 0 12 12"><path d="M3 6h6M6 3v6"></path></svg>
-          </span>
+          <button class="traffic__dot traffic__dot--min" id="readerMin" type="button" aria-label="最小化到右下角">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.6 6h6.8"></path></svg>
+          </button>
+          <button class="traffic__dot traffic__dot--max" id="readerMax" type="button" aria-label="进入全屏" aria-pressed="false">
+            <svg class="ico-expand" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.9 4.9 1.8 1.8M1.8 4.6V1.8h2.8M7.1 7.1l3.1 3.1M10.2 7.4v2.8H7.4"></path></svg>
+            <svg class="ico-shrink" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.8 4.9h3.1V1.8M4.9 4.9 1.8 1.8M10.2 7.1H7.1v3.1M7.1 7.1l3.1 3.1"></path></svg>
+          </button>
         </div>
         <div class="reader__meta" id="readerMeta"></div>
       </div>
@@ -117,6 +118,10 @@
       </article>
     </div>
   </section>
+  <button class="reader-pill" id="readerPill" type="button" aria-label="恢复阅读窗口" aria-hidden="true" tabindex="-1">
+    <svg class="reader-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3.2"></rect><path d="M8 9.4h8M8 13.2h5"></path></svg>
+    <span class="reader-pill__title" id="readerPillTitle"></span>
+  </button>
 </div>
 
 <script src="assets/js/books.js"></script>
