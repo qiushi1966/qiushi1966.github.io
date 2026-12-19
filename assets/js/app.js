@@ -3,9 +3,9 @@
    ---------------------------------------------------------
    路由：#/  首页（五位导师版画，只点五个姓名进入）
          #/marx  #/engels  #/lenin  #/stalin  #/mao  人物页
-   人物生平和书目全部来自 books.js，本文件只管呈现。
-   书目带 body 字段的是短文：点击后在站内 78% 弹窗阅读；
-   其余著作新标签页打开对应检索结果（官方学术库 / 公版书库）。
+   人物生平和书目全部来自 books.js；文章正文在 texts.js（按书名索引）。
+   有正文（b.body 或 texts.js）的文章：点击后在站内 78% 弹窗阅读；
+   其余超大书籍新标签页打开对应检索结果（官方学术库 / 公版书库）。
    ========================================================= */
 (function () {
   'use strict';
@@ -73,15 +73,14 @@
   }, { passive: true });
 
   /* ---------------- 首页：只有五个姓名可点，头像不参与交互 ---------------- */
-  L.figures.forEach(function (f) {
-    var width = f.zone[1] - f.zone[0];
-
+  /* 五个姓名严格等宽：每个占 20%，间隔自然一致 */
+  L.figures.forEach(function (f, i) {
     var name = document.createElement('a');
     name.className = 'hero__name';
     name.href = '#/' + f.key;
     name.textContent = f.name;
-    name.style.left = f.zone[0] + '%';
-    name.style.width = width + '%';
+    name.style.left = (i * 20) + '%';
+    name.style.width = '20%';
     namesBox.appendChild(name);
   });
 
@@ -113,14 +112,21 @@
   var readerSettleTimer = null;
   var lastFocus = null;
 
+  function readerText(b) {
+    if (window.TEXTS && window.TEXTS[b.t] && window.TEXTS[b.t].body) return window.TEXTS[b.t];
+    if (b.body && b.body.length) return { body: b.body, foot: b.foot };
+    return null;
+  }
+
   function openReader(f, b) {
-    if (!b || !b.body || !b.body.length) return;
+    var txt = readerText(b);
+    if (!txt) return;
     lastFocus = document.activeElement;
-    readerMeta.textContent = '站内阅读 · 短文';
+    readerMeta.textContent = '站内阅读';
     readerTitle.textContent = b.t;
     readerByline.textContent = (b.a || f.name) + ' · ' + (b.y || '');
-    readerBody.innerHTML = b.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
-    readerFoot.textContent = b.foot || '节选 · 全文可在检索结果中查阅。';
+    readerBody.innerHTML = txt.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    readerFoot.textContent = txt.foot || '节选 · 全文可在检索结果中查阅。';
 
     clearTimeout(readerTimer);
     reader.hidden = false;
@@ -167,7 +173,7 @@
     if (!btn || !current) return;
     var idx = parseInt(btn.getAttribute('data-read'), 10);
     var b = current.books[idx];
-    if (b && b.body) { e.preventDefault(); openReader(current, b); }
+    if (b && readerText(b)) { e.preventDefault(); openReader(current, b); }
   });
   $('#readerClose').addEventListener('click', function () { closeReader(); });
   reader.addEventListener('click', function (e) {
@@ -200,7 +206,7 @@
     worksList.innerHTML = '';
     f.books.forEach(function (b, idx) {
       var li = document.createElement('li');
-      var read = !!(b.body && b.body.length);
+      var read = !!readerText(b);
       var inner =
         '<span class="work__t">' + esc(b.t) + '</span>' +
         (read ? '<span class="work__badge">站内</span>' : '') +
