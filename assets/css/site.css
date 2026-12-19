@@ -1140,21 +1140,30 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 [data-theme="dark"] .egg__backdrop{ background:rgba(0,0,0,.62); }
 .egg__card{
   position:relative;
-  width:min(540px, 100%);
-  padding:40px 40px 30px;
+  width:min(700px, 100%);
+  padding:32px 44px 24px;
   border:1px solid var(--line);
-  border-radius:28px;
+  border-radius:30px;
   background:var(--surface);
   color:var(--fg);
   text-align:center;
   box-shadow:0 30px 80px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.08);
   animation:eggPop .42s var(--ease) both;
 }
+.egg__eyebrow{
+  margin:0 0 22px;
+  font-size:11px; font-weight:600; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--fg-3);
+}
+.egg__pair{
+  display:flex; align-items:flex-start; justify-content:center;
+  gap:clamp(22px, 4vw, 52px);
+  margin-bottom:26px;
+}
 .egg__cover{
   display:block;
-  width:clamp(150px, 42vw, 196px);
+  width:clamp(132px, 21vw, 220px);
   height:auto;
-  margin:0 auto 22px;
   border-radius:5px;
   background:#fdfcf7;
   box-shadow:
@@ -1162,29 +1171,20 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
     0 14px 30px rgba(0,0,0,.22),
     0 30px 60px rgba(0,0,0,.14);
 }
+.egg__zip{ border-radius:12px; background:transparent; }
 [data-theme="dark"] .egg__cover{
   box-shadow:
     0 1px 2px rgba(0,0,0,.6),
     0 14px 34px rgba(0,0,0,.6),
     0 0 0 1px rgba(255,255,255,.08);
 }
-.egg__eyebrow{
-  margin:0 0 8px;
-  font-size:11px; font-weight:600; letter-spacing:.22em;
-  text-transform:uppercase; color:var(--fg-3);
+.egg__actions{
+  display:flex; align-items:center; justify-content:center;
+  gap:12px;
 }
-.egg__title{
-  margin:0;
-  font-family:var(--font-display);
-  font-size:31px; font-weight:700; letter-spacing:.05em;
-}
-.egg__sub{
-  margin:7px 0 26px;
-  font-size:16px; color:var(--fg-2); letter-spacing:.03em;
-}
-.egg__actions{ display:flex; flex-direction:column; align-items:stretch; gap:10px; }
 .egg__download{
   display:inline-flex; align-items:center; justify-content:center;
+  flex:0 1 226px;
   height:46px; padding:0 32px;
   border-radius:999px;
   background:var(--fg); color:var(--bg);
@@ -1218,9 +1218,13 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   from{ opacity:0; transform:translateY(10px) scale(.94); }
   to{ opacity:1; transform:none; }
 }
-@media (max-width:480px){
-  .egg__card{ padding:30px 22px 22px; border-radius:22px; }
-  .egg__cover{ width:clamp(140px, 46vw, 172px); margin-bottom:18px; }
-  .egg__title{ font-size:26px; }
-  .egg__sub{ margin-bottom:22px; }
+@media (max-width:560px){
+  .egg{ padding:14px; }
+  .egg__card{ padding:24px 18px 18px; border-radius:24px; }
+  .egg__eyebrow{ margin-bottom:16px; }
+  .egg__pair{ gap:12px; margin-bottom:20px; }
+  .egg__cover{ width:clamp(104px, 34vw, 132px); }
+  .egg__actions{ gap:8px; }
+  .egg__download{ flex:1 1 0; padding:0 8px; font-size:13px; height:44px; }
+  .egg__close{ margin-top:10px; }
 }
