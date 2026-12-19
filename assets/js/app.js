@@ -3,14 +3,17 @@
    ---------------------------------------------------------
    路由：#/  首页（五位导师版画，只点五个姓名进入）
          #/marx  #/engels  #/lenin  #/stalin  #/mao  人物页
-   人物生平和书目全部来自 books.js；文章正文在 texts.js（按书名索引）。
-   有正文（b.body 或 texts.js）的文章：点击后在站内 78% 弹窗阅读；
+   人物生平和书目全部来自 books.js。
+   站内文章全文按篇拆分为 assets/js/full/<人物>/NN.js，由 FULL_INDEX 索引；
+   点击时按需加载该篇全文，在站内 78% 弹窗阅读完整原文；
    其余超大书籍新标签页打开对应检索结果（官方学术库 / 公版书库）。
    ========================================================= */
 (function () {
   'use strict';
 
   var L = window.LIBRARY;
+  var FULL_INDEX = window.FULL_INDEX || {};
+  var FULL_FOOT = window.FULL_FOOT || {};
   var root = document.documentElement;
   var $ = function (s) { return document.querySelector(s); };
 
@@ -111,15 +114,47 @@
   var readerSettleTimer = null;
   var lastFocus = null;
 
-  function readerText(b) {
-    if (window.TEXTS && window.TEXTS[b.t] && window.TEXTS[b.t].body) return window.TEXTS[b.t];
-    if (b.body && b.body.length) return { body: b.body, foot: b.foot };
-    return null;
+  var fullState = {};
+  var fullQueue = {};
+
+  function fullBody(b) {
+    return (window.FULLTEXT && window.FULLTEXT[b.t]) || null;
+  }
+
+  function hasInSite(f, b) {
+    return !!(f && FULL_INDEX[f.key] && FULL_INDEX[f.key][b.t]);
+  }
+
+  function loadFullSrc(src, cb) {
+    var st = fullState[src];
+    if (st === 'ok') { cb(true); return; }
+    if (st === 'err') { cb(false); return; }
+    if (st === 'loading') { fullQueue[src].push(cb); return; }
+    fullState[src] = 'loading';
+    fullQueue[src] = [cb];
+    function finish(ok) {
+      fullState[src] = ok ? 'ok' : 'err';
+      var q = fullQueue[src] || [];
+      delete fullQueue[src];
+      q.forEach(function (fn) { try { fn(ok); } catch (e) {} });
+    }
+    var script = document.createElement('script');
+    script.src = src;
+    script.async = true;
+    script.onload = function () { finish(true); };
+    script.onerror = function () { finish(false); };
+    document.head.appendChild(script);
+  }
+
+  function ensureFull(f, b, cb) {
+    if (!hasInSite(f, b)) { cb(false); return; }
+    if (fullBody(b)) { cb(true); return; }
+    loadFullSrc(FULL_INDEX[f.key][b.t], function () { cb(!!fullBody(b)); });
   }
 
   function openReader(f, b) {
-    var txt = readerText(b);
-    if (!txt) return;
+    var body = fullBody(b);
+    if (!body || !body.length) return;
     lastFocus = document.activeElement;
     readerMeta.textContent = '站内阅读';
     readerTitle.textContent = b.t;
@@ -127,8 +162,8 @@
     readerWinTitle.textContent = b.t;
     readerWinTitle.title = b.t;
     readerWinBy.textContent = (b.a || f.name) + ' · ' + (b.y || '');
-    readerBody.innerHTML = txt.body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
-    readerFoot.textContent = txt.foot || '节选 · 全文可在检索结果中查阅。';
+    readerBody.innerHTML = body.map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('');
+    readerFoot.textContent = FULL_FOOT[f.key] || '全文';
 
     clearTimeout(readerTimer);
     reader.hidden = false;
@@ -175,7 +210,12 @@
     if (!btn || !current) return;
     var idx = parseInt(btn.getAttribute('data-read'), 10);
     var b = current.books[idx];
-    if (b && readerText(b)) { e.preventDefault(); openReader(current, b); }
+    var f = current;
+    if (!b || !hasInSite(f, b)) return;
+    e.preventDefault();
+    ensureFull(f, b, function (ok) {
+      if (ok && current === f) openReader(f, b);
+    });
   });
   $('#readerClose').addEventListener('click', function () { closeReader(); });
   reader.addEventListener('click', function (e) {
@@ -208,7 +248,7 @@
     worksList.innerHTML = '';
     f.books.forEach(function (b, idx) {
       var li = document.createElement('li');
-      var read = !!readerText(b);
+      var read = hasInSite(f, b);
       var inner =
         '<span class="work__t">' + esc(b.t) + '</span>' +
         (read ? '<span class="work__badge">站内</span>' : '') +
