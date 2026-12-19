@@ -48,6 +48,7 @@
     if (persist) { try { localStorage.setItem(THEME_KEY, name); } catch (e) {} }
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', name === 'dark' ? '#000000' : '#fbfbfd');
+    if (typeof dm !== 'undefined' && dm && dm.running) dmBuildSprites();
   }
 
   var saved = null;
@@ -86,34 +87,256 @@
     namesBox.appendChild(name);
   });
 
-  /* ---------------- 首页背景弹幕：低透明度循环横穿，层级低于五位导师版画 ---------------- */
-  (function buildDanmaku() {
-    var box = $('#danmaku');
-    if (!box || reduced) return;
-    var LINES = [
-      '阶级斗争', '一万年太久 只争朝夕', '资产阶级法权', '共产主义',
-      '萧瑟秋风今又是 换了人间', '歌未竟 东方白',
-      '全世界无产者 联合起来', '星星之火 可以燎原', '雄关漫道真如铁 而今迈步从头越',
-      '天若有情天亦老 人间正道是沧桑', '数风流人物 还看今朝', '为人民服务'
-    ];
-    var ROWS = 8, PER_ROW = 3;
-    var frag = document.createDocumentFragment();
-    for (var r = 0; r < ROWS; r++) {
-      for (var k = 0; k < PER_ROW; k++) {
-        var el = document.createElement('span');
-        el.className = 'danmaku__item';
-        el.textContent = LINES[(r + k * 4) % LINES.length];
-        var top = 6 + r * (88 / (ROWS - 1)) + (k === 0 ? -0.35 : (k === 1 ? 0.35 : 0));
-        var dur = 24 + ((r * 5) % 14);                      /* 同一行同速（24–37 秒横穿一次），彼此不会追尾重叠 */
-        var delay = -((r * 6.7 + k * (dur / PER_ROW) + 4.3) % dur);
-        el.style.top = top.toFixed(1) + '%';
-        el.style.animationDuration = dur + 's';
-        el.style.animationDelay = delay.toFixed(2) + 's';
-        frag.appendChild(el);
+  /* ---------------- 首页背景弹幕 ----------------
+     单张 Canvas 渲染 200 条循环弹幕：
+     · 内存最低：只有一张 1x 分辨率的画布（约 W×H×4 字节），12 句文字预渲染成小 sprite 复用，不建 200 个 DOM 层；
+       关闭开关 / 离开首页 / 切到后台标签页都会停掉 rAF；关闭开关与离开首页还会销毁画布、释放位图内存。
+     · 中间五位导师版画区域用 evenodd 裁剪切掉，弹幕被完全挡住，不会从版画底下透出来。
+     · 顶栏按钮可随时开关，选择记在 localStorage（默认开启）。 */
+  var DM_KEY = 'lib-danmaku';
+  var DM_COUNT = 200;
+  var DM_LINES = [
+    '阶级斗争', '一万年太久 只争朝夕', '资产阶级法权', '共产主义',
+    '萧瑟秋风今又是 换了人间', '歌未竟 东方白',
+    '全世界无产者 联合起来', '星星之火 可以燎原', '雄关漫道真如铁 而今迈步从头越',
+    '天若有情天亦老 人间正道是沧桑', '数风流人物 还看今朝', '为人民服务'
+  ];
+  var dmBox = $('#danmaku');
+  var dmBtn = $('#danmakuBtn');
+  var dmOn = true;
+  try { dmOn = localStorage.getItem(DM_KEY) !== '0'; } catch (e) {}
+  if (reduced) dmOn = false;
+
+  var dm = {
+    canvas: null, ctx: null, raf: 0, running: false,
+    W: 0, H: 0, alpha: 0.09, size: 16, itemGap: 24,
+    sprites: [], lanes: [], hole: null,
+    last: 0, home: false
+  };
+  var dmHomeTimer = null;
+  var dmResizeTimer = null;
+
+  function dmSyncBtn() {
+    if (!dmBtn) return;
+    var label = dmOn ? '关闭弹幕' : '开启弹幕';
+    dmBtn.setAttribute('aria-pressed', dmOn ? 'true' : 'false');
+    dmBtn.setAttribute('aria-label', label);
+    dmBtn.title = label;
+  }
+
+  function dmBuildSprites(size) {
+    var dark = root.getAttribute('data-theme') === 'dark';
+    var color = dark ? '#f5f5f7' : '#1d1d1f';
+    dm.alpha = dark ? 0.09 : 0.075;
+    size = size || dm.size || 16;
+    dm.size = size;
+    dm.itemGap = Math.max(16, size * 1.5);   /* 同一行相邻两条之间的最小空隙（保证不重叠） */
+    var gap = size * 0.15;
+    var font = '500 ' + size + 'px -apple-system, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif';
+    var mctx = dm.ctx;
+    mctx.font = font;
+    dm.sprites = DM_LINES.map(function (text) {
+      var w = 0, i, ch;
+      for (i = 0; i < text.length; i++) w += mctx.measureText(text.charAt(i)).width + gap;
+      w -= gap;
+      var c = document.createElement('canvas');
+      c.width = Math.ceil(w) + 2;
+      c.height = Math.ceil(size * 1.6);
+      var g = c.getContext('2d');
+      g.font = font;
+      g.textBaseline = 'middle';
+      g.fillStyle = color;
+      var x = 1;
+      for (i = 0; i < text.length; i++) {
+        ch = text.charAt(i);
+        g.fillText(ch, x, c.height / 2);
+        x += g.measureText(ch).width + gap;
+      }
+      return { el: c, w: c.width };
+    });
+  }
+
+  /* 选字号与轨道数：从 16px 往下试，取能让 200 条同时在屏且互不重叠的最大字号；
+     实在放不下（窄手机屏）就用最小字号，200 条仍在同一批轨道里排队循环，位置约束保证永不重叠 */
+  function dmChooseLayout() {
+    var W = dm.W, H = dm.H, lines = DM_LINES;
+    var pick = null;
+    for (var size = 16; size >= 11; size -= 0.5) {
+      var cg = size * 0.15, maxW = 0, i, w;
+      for (i = 0; i < lines.length; i++) {
+        w = lines[i].length * (size + cg) - cg;
+        if (w > maxW) maxW = w;
+      }
+      var G = Math.max(16, size * 1.5);
+      var perLane = Math.max(1, Math.floor((W + maxW) / (maxW + G)));
+      var lanes = Math.max(1, Math.floor((H - 10) / (size + 6)));
+      pick = { size: size, lanes: lanes, perLane: perLane };
+      if (lanes * perLane >= DM_COUNT) break;
+    }
+    return pick;
+  }
+
+  /* 轨道式排布：每条轨道同速，轨道内相邻两条横坐标间距恒 >= 字宽 + 空隙；
+     行高 = 字号 + 6px 以上，行与行竖向也不会叠在一起 */
+  function dmSeedItems(lay) {
+    dm.lanes = [];
+    var N = DM_COUNT, L = lay.lanes, W = dm.W, H = dm.H, G = dm.itemGap;
+    var base = Math.floor(N / L), rem = N % L;
+    var pitch = (H - 6) / L;
+    var idx = 0, l, k;
+    for (l = 0; l < L; l++) {
+      var n = base + (l < rem ? 1 : 0);
+      var lane = { y: 3 + pitch * (l + 0.5), v: 30 + Math.random() * 34, items: [] };
+      var right = W - Math.random() * (W * 0.35);   /* 从右往左按每条自身宽度排开，间隙恒 >= G */
+      for (k = 0; k < n; k++) {
+        var sp = dm.sprites[idx % dm.sprites.length];
+        idx++;
+        var ix = right - sp.w;
+        lane.items.push({ s: sp, x: ix });
+        right = ix - G - Math.random() * (W * 0.05);
+      }
+      dm.lanes.push(lane);
+    }
+  }
+
+  /* 中间禁区（五位导师版画 + 五个姓名所在的 .hero 整块）：相对画布坐标；弹幕经过这里会被完全裁掉 */
+  function dmMeasureHole() {
+    var art = document.querySelector('.hero');
+    if (!art || !dm.canvas) { dm.hole = null; return; }
+    var cr = dm.canvas.getBoundingClientRect();
+    var ar = art.getBoundingClientRect();
+    if (!ar.width || !ar.height) { dm.hole = null; return; }
+    dm.hole = { x: ar.left - cr.left, y: ar.top - cr.top, w: ar.width, h: ar.height };
+  }
+
+  function dmResize() {
+    if (!dmBox || !dm.canvas) return;
+    var W = dmBox.clientWidth || document.documentElement.clientWidth;
+    var H = dmBox.clientHeight || window.innerHeight;
+    if (W === dm.W && H === dm.H) return;
+    dm.W = W; dm.H = H;
+    dm.canvas.width = W;              /* 1x 分辨率：单层位图，Retina 下也只有约 W×H×4 字节 */
+    dm.canvas.height = H;
+    var lay = dmChooseLayout();
+    dmBuildSprites(lay.size);
+    dmSeedItems(lay);
+    dmMeasureHole();
+    dmPaint(0);                       /* 改尺寸会清空画布，立刻补画一帧，rAF 被节流时也不留白 */
+  }
+
+  function dmPaint(dt) {
+    var ctx = dm.ctx;
+    if (!ctx) return;
+    var W = dm.W, H = dm.H;
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    if (dm.hole && dm.hole.w > 0) {
+      var h = dm.hole;
+      ctx.beginPath();
+      ctx.rect(0, 0, W, H);
+      ctx.rect(h.x, h.y, h.w, h.h);
+      ctx.clip('evenodd');
+    }
+    ctx.globalAlpha = dm.alpha;
+    var lanes = dm.lanes, G = dm.itemGap, l, i, j, it, jt, lane, its, maxR, r;
+    for (l = 0; l < lanes.length; l++) {
+      lane = lanes[l];
+      its = lane.items;
+      var dv = lane.v * dt;
+      for (i = 0; i < its.length; i++) {
+        it = its[i];
+        it.x -= dv;
+        if (it.x + it.s.w < -4) {
+          /* 滑出左边后回到该行最右一条的右侧（至少离开屏幕右缘再进场），间距不足就排队等下一轮 */
+          maxR = -1e9;
+          for (j = 0; j < its.length; j++) {
+            if (j === i) continue;
+            jt = its[j];
+            r = jt.x + jt.s.w;
+            if (r > maxR) maxR = r;
+          }
+          it.x = Math.max(W + 2, maxR + G);
+        }
+        ctx.drawImage(it.s.el, it.x | 0, (lane.y - it.s.el.height / 2) | 0);
       }
     }
-    box.appendChild(frag);
-  })();
+    ctx.restore();
+  }
+
+  function dmFrame(ts) {
+    if (!dm.running) return;
+    if (!dm.last) dm.last = ts;
+    var dt = Math.min(0.05, (ts - dm.last) / 1000);
+    dm.last = ts;
+    dmPaint(dt);
+    dm.raf = requestAnimationFrame(dmFrame);
+  }
+
+  function dmStart() {
+    if (!dmOn || reduced || !dm.home || !dmBox || dm.running) return;
+    if (!dm.canvas) {
+      dm.canvas = document.createElement('canvas');
+      dm.canvas.setAttribute('aria-hidden', 'true');
+      dmBox.appendChild(dm.canvas);
+      dm.ctx = dm.canvas.getContext('2d');
+    }
+    dm.W = 0; dm.H = 0;
+    dmResize();
+    dm.last = 0;
+    dm.running = true;
+    dmPaint(0);                       /* 先同步画一帧：首屏立即可见 */
+    dm.raf = requestAnimationFrame(dmFrame);
+    clearTimeout(dmHomeTimer);
+    dmHomeTimer = setTimeout(dmMeasureHole, 720);
+  }
+
+  function dmStop() {
+    dm.running = false;
+    if (dm.raf) cancelAnimationFrame(dm.raf);
+    dm.raf = 0;
+    clearTimeout(dmHomeTimer);
+    dm.lanes = [];
+    dm.sprites = [];
+    dm.hole = null;
+    if (dm.canvas) {
+      dm.canvas.width = 0;            /* 释放整张位图画布的内存 */
+      dm.canvas.height = 0;
+      if (dm.canvas.parentNode) dm.canvas.parentNode.removeChild(dm.canvas);
+      dm.canvas = null;
+      dm.ctx = null;
+    }
+    dm.W = 0; dm.H = 0;
+  }
+
+  function dmSync() {
+    dmSyncBtn();
+    if (dm.home && dmOn) dmStart(); else dmStop();
+  }
+
+  if (dmBtn) {
+    dmSyncBtn();
+    dmBtn.addEventListener('click', function () {
+      dmOn = !dmOn;
+      try { localStorage.setItem(DM_KEY, dmOn ? '1' : '0'); } catch (e) {}
+      dmSync();
+    });
+  }
+  window.addEventListener('resize', function () {
+    if (!dm.running) return;
+    clearTimeout(dmResizeTimer);
+    dmResizeTimer = setTimeout(dmResize, 150);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) {
+      if (dm.running) {
+        dm.running = false;
+        if (dm.raf) cancelAnimationFrame(dm.raf);
+        dm.raf = 0;
+      }
+    } else if (dm.home && dmOn && !dm.running) {
+      dmStart();
+    }
+  });
 
   /* ---------------- 检索地址（改书源只动这一个函数） ---------------- */
   function b64utf8(s) {
@@ -782,6 +1005,8 @@
     document.title = '经典文库 · 马恩列斯毛';
     enterView(viewHome);
     window.scrollTo(0, 0);
+    dm.home = true;
+    dmSync();
   }
 
   function showFigure(key) {
@@ -799,6 +1024,8 @@
     document.title = f.name + ' · 经典文库';
     enterView(viewFig);
     window.scrollTo(0, 0);
+    dm.home = false;
+    dmSync();
     prefetchFigure(f);
   }
 
