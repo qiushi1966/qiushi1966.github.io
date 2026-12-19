@@ -1,5 +1,5 @@
 /* =========================================================
-   经典文库 · 交互
+   Internationale · 交互
    ---------------------------------------------------------
    路由：#/  首页（五位导师版画，只点五个姓名进入）
          #/marx  #/engels  #/lenin  #/stalin  #/mao  人物页
@@ -1310,7 +1310,7 @@
     viewHome.hidden = false;
     document.body.classList.remove('on-figure');
     document.body.classList.add('on-home');
-    document.title = '经典文库 · 马恩列斯毛';
+    document.title = 'Internationale · 马恩列斯毛';
     enterView(viewHome);
     window.scrollTo(0, 0);
     dm.home = true;
@@ -1329,7 +1329,7 @@
     document.body.classList.remove('on-home');
 
     paintFigure(f);
-    document.title = f.name + ' · 经典文库';
+    document.title = f.name + ' · Internationale';
     enterView(viewFig);
     window.scrollTo(0, 0);
     dm.home = false;
