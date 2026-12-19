@@ -86,6 +86,35 @@
     namesBox.appendChild(name);
   });
 
+  /* ---------------- 首页背景弹幕：低透明度循环横穿，层级低于五位导师版画 ---------------- */
+  (function buildDanmaku() {
+    var box = $('#danmaku');
+    if (!box || reduced) return;
+    var LINES = [
+      '阶级斗争', '一万年太久 只争朝夕', '资产阶级法权', '共产主义',
+      '萧瑟秋风今又是 换了人间', '歌未竟 东方白',
+      '全世界无产者 联合起来', '星星之火 可以燎原', '雄关漫道真如铁 而今迈步从头越',
+      '天若有情天亦老 人间正道是沧桑', '数风流人物 还看今朝', '为人民服务'
+    ];
+    var ROWS = 8, PER_ROW = 3;
+    var frag = document.createDocumentFragment();
+    for (var r = 0; r < ROWS; r++) {
+      for (var k = 0; k < PER_ROW; k++) {
+        var el = document.createElement('span');
+        el.className = 'danmaku__item';
+        el.textContent = LINES[(r + k * 4) % LINES.length];
+        var top = 6 + r * (88 / (ROWS - 1)) + (k === 0 ? -0.35 : (k === 1 ? 0.35 : 0));
+        var dur = 24 + ((r * 5) % 14);                      /* 同一行同速（24–37 秒横穿一次），彼此不会追尾重叠 */
+        var delay = -((r * 6.7 + k * (dur / PER_ROW) + 4.3) % dur);
+        el.style.top = top.toFixed(1) + '%';
+        el.style.animationDuration = dur + 's';
+        el.style.animationDelay = delay.toFixed(2) + 's';
+        frag.appendChild(el);
+      }
+    }
+    box.appendChild(frag);
+  })();
+
   /* ---------------- 检索地址（改书源只动这一个函数） ---------------- */
   function b64utf8(s) {
     return btoa(unescape(encodeURIComponent(s)));
@@ -124,6 +153,7 @@
   var readerSettleTimer = null;
   var miniTimer = null;
   var miniUiTimer = null;
+  var flyTimer = null;
   var dockHideTimer = null;
   var lastFocus = null;
   var minis = [];                // 已最小化的窗口：{ id, rec, full, scrollTop }
@@ -284,7 +314,8 @@
     clearTimeout(readerSettleTimer);
     clearTimeout(miniTimer);
     clearTimeout(miniUiTimer);
-    reader.classList.remove('is-open', 'is-full', 'is-mini', 'is-mini-done', 'is-settled');
+    clearTimeout(flyTimer);
+    reader.classList.remove('is-open', 'is-full', 'is-mini', 'is-mini-done', 'is-settled', 'is-flying');
     readerPanel.style.transform = '';
     readerPanel.style.transition = '';
     readerPanel.style.transformOrigin = '';
@@ -312,7 +343,7 @@
       if (parseFloat(getComputedStyle(readerPanel).opacity) < 0.99) {
         reader.classList.add('is-settled');
       }
-    }, 700);
+    }, 580);
   }
 
   function applyModeUi() {
@@ -371,7 +402,8 @@
       reader.classList.remove('is-settled');
       void readerPanel.offsetWidth;
     }
-    reader.classList.remove('is-full', 'is-mini', 'is-mini-done');
+    clearTimeout(flyTimer);
+    reader.classList.remove('is-full', 'is-mini', 'is-mini-done', 'is-flying');
     readerPanel.style.transform = '';
     readerPanel.style.borderRadius = '';
     readerPanel.style.opacity = '';
@@ -386,7 +418,7 @@
     if (instant) {
       reader.hidden = true;
     } else {
-      readerTimer = setTimeout(function () { reader.hidden = true; }, reduced ? 0 : 420);
+      readerTimer = setTimeout(function () { reader.hidden = true; }, reduced ? 0 : 340);
     }
     if (lastFocus && lastFocus.focus) {
       try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
@@ -531,7 +563,7 @@
     var target = renderDock(m.id);
 
     reader.classList.remove('is-settled');
-    reader.classList.add('is-mini');
+    reader.classList.add('is-mini', 'is-flying');
     readerPanel.style.transformOrigin = 'center center';
     if (target) {
       var dx = (target.left + target.width / 2) - (pr.left + pr.width / 2);
@@ -556,8 +588,8 @@
     miniUiTimer = setTimeout(function () {
       var it = miniItem(m.id);
       if (it) it.classList.remove('is-pre');
-    }, 380);
-    miniTimer = setTimeout(finish, 560);
+    }, 270);
+    miniTimer = setTimeout(finish, 430);
   }
 
   /* 从迷你窗口平滑放大还原（最小化前是全屏就还原成全屏，并回到原阅读位置） */
@@ -591,8 +623,9 @@
     var sx = from.width / to.width;
     var sy = from.height / to.height;
     readerPanel.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',' + sy + ')';
-    readerPanel.style.borderRadius = '16px';
+    readerPanel.style.borderRadius = '180px';
     readerPanel.style.opacity = '1';
+    reader.classList.add('is-flying');          /* 飞行中只合成纯色圆角面板，文字与毛玻璃等落定后再淡入 */
     void reader.offsetWidth;
 
     readerPanel.style.transition = '';
@@ -604,6 +637,10 @@
     readerOpen = true;
     root.classList.add('reader-open');
     syncDockAway();
+    clearTimeout(flyTimer);
+    flyTimer = setTimeout(function () {
+      if (readerOpen && readerBook === rec) reader.classList.remove('is-flying');
+    }, 290);
 
     try { readerPanel.focus({ preventScroll: true }); } catch (e) { readerPanel.focus(); }
     if (body && body.length) scheduleFill(rec, m.scrollTop || 0);
