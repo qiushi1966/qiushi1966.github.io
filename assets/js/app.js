@@ -542,16 +542,6 @@
   }
   window.addEventListener('scroll', syncDmView, { passive: true });
 
-  /* 第一屏底部的“国际歌”提示：平滑滚到第二屏 */
-  (function wireScrollHint() {
-    var hint = $('#scrollHint'), sec = $('#anthem');
-    if (!hint || !sec) return;
-    hint.addEventListener('click', function () {
-      try { sec.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); }
-      catch (e) { sec.scrollIntoView(); }
-    });
-  })();
-
   /* ---------------- 弹幕设置面板（长按弹幕按钮弹出，改动实时预览） ---------------- */
   var dmSet = $('#dmSet');
   var dmText = $('#dmText');
