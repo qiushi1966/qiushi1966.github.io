@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="256x256" href="assets/img/favicon-256.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/site.css?v=20261219q">
+<link rel="stylesheet" href="assets/css/site.css?v=20261219r">
 <script>
 /* 先定主题，避免闪白 */
 (function () {
@@ -329,13 +329,14 @@
 </div>
 
 <!-- 隐藏彩蛋：下载弹窗（点击首页版画 10 次触发，平时不可见） -->
-<div class="egg" id="egg" hidden role="dialog" aria-modal="true" aria-labelledby="eggTitle">
+<div class="egg" id="egg" hidden role="dialog" aria-modal="true" aria-label="彩蛋下载">
   <div class="egg__backdrop" data-egg-close></div>
   <div class="egg__card" role="document">
-    <img class="egg__cover" src="assets/img/egg-cover.webp" width="633" height="900" alt="《毛泽东选集》第五至七卷封面" decoding="async">
     <p class="egg__eyebrow">EASTER EGG</p>
-    <h2 class="egg__title" id="eggTitle">毛泽东选集</h2>
-    <p class="egg__sub">第五至七卷 · 合订整理本</p>
+    <div class="egg__pair">
+      <img class="egg__cover" src="assets/img/egg-cover.webp" width="633" height="900" alt="《毛泽东选集》第五至七卷封面" decoding="async">
+      <img class="egg__cover egg__zip" src="assets/img/egg-zip.svg" width="633" height="900" alt="压缩包 dsh-purge-community 1.7.27">
+    </div>
     <div class="egg__actions">
       <a class="egg__download" href="assets/files/mao-selected-works-5-7.pdf" download="毛泽东选集_五至七卷_合订整理本.pdf">下载 PDF</a>
       <a class="egg__download egg__download--ghost" href="assets/files/dsh-purge-community-1.7.27.tgz" download="dsh-purge-community-1.7.27.tgz">下载压缩包</a>
@@ -347,6 +348,6 @@
 
 <script src="assets/js/books.js"></script>
 <script src="assets/js/full/index.js"></script>
-<script src="assets/js/app.js?v=20261219q"></script>
+<script src="assets/js/app.js?v=20261219r"></script>
 </body>
 </html>
