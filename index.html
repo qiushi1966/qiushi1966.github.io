@@ -52,7 +52,7 @@
     </div>
   </section>
 
-  <!-- ================= 人物页：左 2/3 生平，右 1/3 著作 ================= -->
+  <!-- ================= 人物页：左 3/4 生平，右 1/4 著作 ================= -->
   <section class="view" id="view-fig" hidden>
     <div class="fig-wrap">
       <a class="back" href="#/">
@@ -75,13 +75,36 @@
         <aside class="works" id="worksPanel" aria-labelledby="worksTitle">
           <h3 class="works__title" id="worksTitle">著作<span class="works__count" id="worksCount"></span></h3>
           <ol class="works__list" id="works"></ol>
-          <p class="works__hint">点击书名，在新标签页打开检索结果，可在线查看或下载该书。</p>
+          <p class="works__hint">带「站内」标记的短文，点击后在站内弹窗阅读；其余著作在新标签页打开检索结果，可在线查看或下载。</p>
         </aside>
       </div>
     </div>
   </section>
 
 </main>
+
+<!-- ================= 站内短文阅读弹窗（屏幕 78%，居中弹出） ================= -->
+<div class="reader" id="reader" hidden>
+  <div class="reader__scrim" data-close></div>
+  <section class="reader__panel" id="readerPanel" role="dialog" aria-modal="true" aria-labelledby="readerTitle" tabindex="-1">
+    <header class="reader__bar">
+      <div class="reader__meta" id="readerMeta"></div>
+      <button class="icon-btn reader__close" id="readerClose" type="button" aria-label="关闭阅读窗口">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </header>
+    <div class="reader__scroll" id="readerScroll">
+      <article class="reader__article">
+        <h2 class="reader__title" id="readerTitle"></h2>
+        <p class="reader__byline" id="readerByline"></p>
+        <div class="reader__body" id="readerBody"></div>
+        <p class="reader__foot" id="readerFoot"></p>
+      </article>
+    </div>
+  </section>
+</div>
 
 <script src="assets/js/books.js"></script>
 <script src="assets/js/app.js"></script>
