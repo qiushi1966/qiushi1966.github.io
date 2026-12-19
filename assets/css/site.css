@@ -122,6 +122,9 @@ img,svg{ display:block; }
 .icon-btn:hover{ background:var(--surface-2); color:var(--fg); }
 .icon-btn:active{ transform:scale(.94); }
 .icon-btn svg{ width:17px; height:17px; }
+#danmakuBtn[aria-pressed="false"]{ color:var(--fg-3); }
+#danmakuBtn .dm-slash{ display:none; }
+#danmakuBtn[aria-pressed="false"] .dm-slash{ display:block; }
 [data-theme="dark"] .icon-sun{ display:none; }
 [data-theme="light"] .icon-moon{ display:none; }
 
@@ -154,7 +157,7 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
   z-index:1;
 }
 
-/* ---------------- 首页背景弹幕：低透明度循环横穿，层级在五位导师版画之下 ---------------- */
+/* ---------------- 首页背景弹幕：单张 Canvas 低透明度循环横穿，层级在五位导师版画之下 ---------------- */
 #view-home{ position:relative; }
 .danmaku{
   position:absolute; inset:0;
@@ -164,28 +167,9 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
   user-select:none;
   -webkit-user-select:none;
 }
-.danmaku__item{
-  position:absolute;
-  left:100%;
-  top:0;
-  white-space:nowrap;
-  font-family:var(--font-display);
-  font-size:clamp(15px, 1.5vw, 23px);
-  font-weight:500;
-  letter-spacing:.16em;
-  line-height:1.2;
-  color:var(--fg);
-  opacity:.10;
-  will-change:transform;
-  animation:danmakuMove linear infinite;
-}
-[data-theme="dark"] .danmaku__item{ opacity:.12; }
-@keyframes danmakuMove{
-  from{ transform:translate3d(0,0,0); }
-  to{ transform:translate3d(calc(-100vw - 100%),0,0); }
-}
+.danmaku canvas{ display:block; width:100%; height:100%; }
 @media (prefers-reduced-motion: reduce){
-  .danmaku{ display:none; }
+  #danmakuBtn{ display:none; }
 }
 
 .hero__art{ position:relative; }
