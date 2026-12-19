@@ -10,13 +10,15 @@
 
 线上地址：https://qiushi1966.github.io/
 
-首页第二屏是《国际歌》歌词页：从第一屏向下滑动进入，标题区 + 三列两行（窄屏单列）展示全词六段与每段之后的副歌；深色模式罗马数字与副歌左边线用暗红。弹幕画布只覆盖第一屏，滚到歌词处自动暂停绘制（保留画布与轨道），滚回顶部继续。
+首页第二屏（`#talk`）是「与毛主席对话」：`assets/js/chat.js` 实现聊天气泡、Markdown 无关纯文本流式渲染、OpenAI 兼容 SSE 解析、对话历史存 `localStorage.lib-talk-history`、接口设置面板存 `localStorage.lib-talk-api`（默认免密通道 `https://text.pollinations.ai/openai`，模型 `openai`）；角色系统提示词在 `chat.js` 的 `SYSTEM_PROMPT` 中。智谱 GLM-4-Flash 官方接口不支持浏览器跨域（CORS 预检无放行头），且 Key 不能写进公开前端，所以 `worker/worker.js` 提供了 Cloudflare Worker 反代（环境变量 `ZHIPU_API_KEY`，原样透传 SSE），部署后把 Worker 地址与模型 `glm-4-flash` 填入页面「接口设置」即可（Key 留空）。已删除临时跨域测试页。
+
+首页第三屏是《国际歌》歌词页：从第一屏向下滑动进入，标题区 + 三列两行（窄屏单列）展示全词六段与每段之后的副歌；深色模式罗马数字与副歌左边线用暗红。弹幕画布只覆盖第一屏，滚出第一屏（对话/歌词区）自动暂停绘制（保留画布与轨道），滚回顶部继续。
 
 ## 页面
 
 | 文件 | 说明 |
 | --- | --- |
-| `index.html` | 首页（第一屏版画 + 下滑提示，第二屏《国际歌》六段全词与副歌（萧三译全本））+ 人物页（hash 路由 `#/marx` `#/engels` `#/lenin` `#/stalin` `#/mao`） |
+| `index.html` | 首页（第一屏版画 → 第二屏与毛主席对话 → 第三屏《国际歌》六段全词与副歌（萧三译全本））+ 人物页（hash 路由 `#/marx` `#/engels` `#/lenin` `#/stalin` `#/mao`） |
 | `assets/js/books.js` | **书目与人物生平数据**：人物简介 + 书目 + 检索词 |
 | `assets/js/full/index.js` | 站内全文索引：`FULL_INDEX[人物][书名] = 全文脚本路径` |
 | `assets/js/full/<人物>/NN.js` | **站内文章全文**，一篇一个文件，点击时按需加载 |
@@ -70,3 +72,9 @@
 ## 发布
 
 改完用 GitHub REST API（`.tools/gh_upload.py`）或 `git push` 推到 `main`，GitHub Pages 约 1–2 分钟自动部署。
+
+
+## 对话接口
+
+- 默认：`https://text.pollinations.ai/openai`（OpenAI 兼容、免密、浏览器可跨域；免费档每网络 45 秒 1 次回复）。
+- 智谱 GLM-4-Flash：`worker/worker.js` 是 Cloudflare Worker 反代（`wrangler secret put ZHIPU_API_KEY && wrangler deploy`），在对话卡片右上角齿轮里把 API 地址填成 Worker 地址（如 `https://xxx.workers.dev`）、模型 `glm-4-flash`，Key 留空；如需口令可设 `RELAY_TOKEN` 并在 API Key 填同样内容。
