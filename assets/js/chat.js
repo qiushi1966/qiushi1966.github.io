@@ -79,8 +79,6 @@
 
 （此后完全以毛泽东的口吻、思想方法和说话习惯与用户交谈。）`;
 
-  var GREETING = '同志，你来得正好。这年头我是看过的。你问我现在这世道怎样？先别急着下结论。你把具体的事讲给我听：工人、农民、学生、打工的后生们日子过得如何，谁拿大头，谁在底下出力？讲事实，我们一道调查研究。';
-
   /* 默认走浏览器可直连的 OpenAI 兼容通道（Pollinations，免密）；接入智谱 GLM-4-Flash 需先部署反代（见 worker/worker.js） */
   var DEFAULTS = {
     url: 'https://text.pollinations.ai/openai',
@@ -242,7 +240,7 @@
   function buildMessages() {
     var h = history.slice(-24);
     while (h.length && h[0].role !== 'user') h.shift();
-    return [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'assistant', content: GREETING }].concat(h);
+    return [{ role: 'system', content: SYSTEM_PROMPT }].concat(h);
   }
   function extractText(j) {
     try {
@@ -418,9 +416,7 @@
     busy = false;
     history = [];
     try { localStorage.removeItem(STORE_HIST); } catch (e) {}
-    Array.prototype.slice.call(log.children).forEach(function (el) {
-      if (!el.classList.contains('msg--greet')) log.removeChild(el);
-    });
+    while (log.firstChild) log.removeChild(log.firstChild);
     quick.hidden = false;
     input.value = '';
     autoGrow();
