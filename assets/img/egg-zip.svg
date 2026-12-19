@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 633 900" width="633" height="900">
+  <!-- 扁平化压缩包卡片 -->
+  <rect x="0" y="0" width="633" height="900" rx="20" fill="#ece5d4"/>
+
+  <!-- 扁平压缩包图标：深色圆角块 + 白色拉链 -->
+  <rect x="176" y="112" width="281" height="281" rx="58" fill="#1d1d1f"/>
+  <g fill="#f4efe2">
+    <rect x="292" y="146" width="18" height="13" rx="3"/>
+    <rect x="323" y="172" width="18" height="13" rx="3"/>
+    <rect x="292" y="198" width="18" height="13" rx="3"/>
+    <rect x="323" y="224" width="18" height="13" rx="3"/>
+    <rect x="292" y="250" width="18" height="13" rx="3"/>
+    <rect x="323" y="276" width="18" height="13" rx="3"/>
+    <rect x="292" y="302" width="18" height="13" rx="3"/>
+  </g>
+  <rect x="280" y="322" width="73" height="52" rx="14" fill="#f4efe2"/>
+  <rect x="302" y="335" width="29" height="26" rx="7" fill="#1d1d1f"/>
+
+  <!-- 文件名 -->
+  <text x="316.5" y="492" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="54" font-weight="700" fill="#1d1d1f">dsh-purge-</text>
+  <text x="316.5" y="554" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="54" font-weight="700" fill="#1d1d1f">community</text>
+
+  <!-- 红色分隔短线 -->
+  <rect x="266" y="590" width="101" height="5" rx="2.5" fill="#941616"/>
+
+  <!-- 版本号 -->
+  <text x="316.5" y="682" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif" font-size="76" font-weight="700" fill="#941616">1.7.27</text>
+
+  <!-- 底部说明 -->
+  <text x="316.5" y="770" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif" font-size="28" fill="#6e6e73">TGZ 压缩包 · 约 2 MB</text>
+</svg>
