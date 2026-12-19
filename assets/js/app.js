@@ -49,6 +49,7 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', name === 'dark' ? '#000000' : '#fbfbfd');
     if (typeof dm !== 'undefined' && dm && dm.running) dmBuildSprites();
+    if (typeof dmSet !== 'undefined' && dmSet) dmSyncSetUI(false);
   }
 
   var saved = null;
@@ -88,13 +89,15 @@
   });
 
   /* ---------------- 首页背景弹幕 ----------------
-     · 200 条弹幕 = 站内收录的书籍名（加书名号《》）循环播放，单张 1x Canvas 渲染；
+     · 200 条弹幕循环播放：默认是站内收录的书籍名（自动加书名号《》），长按顶栏弹幕按钮可打开设置，
+       自定义满屏文字、速度、不透明度与颜色（存 localStorage.lib-danmaku-cfg）；单张 1x Canvas 渲染；
        关闭开关 / 离开首页会销毁画布、图集与剪影遮罩并停掉 rAF，内存立即释放。
      · 每条轨道同速，轨道内按左缘等距循环（间距 P 恒 >= 最长书名宽 + 24px），
        整屏始终均匀，不会一段挤一段空，也永不重叠。
      · 遮挡用五人版画的实心剪影遮罩（hero-five-mask.webp，由底稿的墨迹轮廓生成）做 destination-out：
        弹幕只在五个头像轮廓之外可见，经过人像内部（含脸部的白色留白）被完全挡住，轮廓外的空白处照常穿过。 */
   var DM_KEY = 'lib-danmaku';
+  var DM_CFG_KEY = 'lib-danmaku-cfg';
   var DM_COUNT = 200;
   var DM_FALLBACK = [
     '《阶级斗争》', '《一万年太久 只争朝夕》', '《资产阶级法权》', '《共产主义》',
@@ -102,7 +105,7 @@
     '《星星之火 可以燎原》', '《雄关漫道真如铁 而今迈步从头越》',
     '《天若有情天亦老 人间正道是沧桑》', '《数风流人物 还看今朝》', '《为人民服务》'
   ];
-  var DM_LINES = (function () {
+  var DM_BOOKS = (function () {
     var seen = {}, out = [];
     (L && L.figures ? L.figures : []).forEach(function (f) {
       (f.books || []).forEach(function (b) {
@@ -113,6 +116,47 @@
     });
     return out.length >= 12 ? out : DM_FALLBACK;
   })();
+
+  /* 弹幕设置：text 自定义文字（空 = 书籍名）、speed 倍率、opacity 不透明度（null = 跟随主题）、color 颜色（空 = 跟随主题） */
+  var dmCfg = { text: '', speed: 1, opacity: null, color: '' };
+  (function loadDmCfg() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(DM_CFG_KEY) || 'null'); } catch (e) {}
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.text === 'string') dmCfg.text = o.text.slice(0, 400);
+    if (typeof o.speed === 'number' && isFinite(o.speed)) dmCfg.speed = Math.max(0.3, Math.min(2.5, o.speed));
+    if (typeof o.opacity === 'number' && isFinite(o.opacity)) dmCfg.opacity = Math.max(0.02, Math.min(0.4, o.opacity));
+    if (typeof o.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.color)) dmCfg.color = o.color.toLowerCase();
+  })();
+
+  /* 输入框文字拆成若干条弹幕：换行、中英文逗号、顿号、分号分隔，去重，每条最长 28 字 */
+  function dmParseText(raw) {
+    var parts = String(raw || '').split(/[\r\n,，、;；]+/);
+    var out = [], seen = {}, i, t;
+    for (i = 0; i < parts.length && out.length < 30; i++) {
+      t = parts[i].replace(/\s+/g, ' ').trim();
+      if (!t) continue;
+      if (t.length > 28) t = t.slice(0, 28);
+      if (!seen[t]) { seen[t] = 1; out.push(t); }
+    }
+    return out;
+  }
+  var dmLines = dmParseText(dmCfg.text);
+  if (!dmLines.length) dmLines = DM_BOOKS;
+  function dmApplyText() {
+    var custom = dmParseText(dmCfg.text);
+    dmLines = custom.length ? custom : DM_BOOKS;
+  }
+  function dmIsDark() { return root.getAttribute('data-theme') === 'dark'; }
+  function dmEffAlpha() {
+    if (dmCfg.opacity != null) return dmCfg.opacity;
+    return dmIsDark() ? 0.09 : 0.075;
+  }
+  function dmEffColor() { return dmCfg.color || (dmIsDark() ? '#f5f5f7' : '#1d1d1f'); }
+  function dmSaveCfg() {
+    try { localStorage.setItem(DM_CFG_KEY, JSON.stringify(dmCfg)); } catch (e) {}
+  }
+
   var dmBox = $('#danmaku');
   var dmBtn = $('#danmakuBtn');
   var dmOn = true;
@@ -133,8 +177,8 @@
     if (!dmBtn) return;
     var label = dmOn ? '关闭弹幕' : '开启弹幕';
     dmBtn.setAttribute('aria-pressed', dmOn ? 'true' : 'false');
-    dmBtn.setAttribute('aria-label', label);
-    dmBtn.title = label;
+    dmBtn.setAttribute('aria-label', label + '（长按打开弹幕设置）');
+    dmBtn.title = label + ' · 长按设置';
   }
 
   /* 宽度估算（用于挑字号与分轨）：中文按 1em、数字字母按 0.56em，字距 0.15em */
@@ -144,11 +188,9 @@
     return w - cg;
   }
 
-  /* 把所有书名渲染进一张图集 Canvas（单张位图，比 104 个小 canvas 省内存） */
+  /* 把所有弹幕文字渲染进一张图集 Canvas（单张位图，比几十个小 canvas 省内存） */
   function dmBuildSprites(size) {
-    var dark = root.getAttribute('data-theme') === 'dark';
-    var color = dark ? '#f5f5f7' : '#1d1d1f';
-    dm.alpha = dark ? 0.09 : 0.075;
+    var color = dmEffColor();
     size = size || dm.size || 16;
     dm.size = size;
     dm.itemGap = Math.max(16, size * 1.5);
@@ -158,8 +200,8 @@
     mctx.font = font;
     var H = Math.ceil(size * 1.6);
     var sprites = [], totalW = 0, i, j, text, ch, w, x;
-    for (i = 0; i < DM_LINES.length; i++) {
-      text = DM_LINES[i];
+    for (i = 0; i < dmLines.length; i++) {
+      text = dmLines[i];
       w = 0;
       for (j = 0; j < text.length; j++) w += mctx.measureText(text.charAt(j)).width + gap;
       w = Math.ceil(w - gap) + 2;
@@ -173,8 +215,8 @@
     g.font = font;
     g.textBaseline = 'middle';
     g.fillStyle = color;
-    for (i = 0; i < DM_LINES.length; i++) {
-      text = DM_LINES[i];
+    for (i = 0; i < dmLines.length; i++) {
+      text = dmLines[i];
       x = sprites[i].x;
       for (j = 0; j < text.length; j++) {
         ch = text.charAt(j);
@@ -189,7 +231,7 @@
   /* 选字号与轨道：从 16px 往下试，取能让 200 条同时上屏、互不重叠的最大字号。
      长书名只放进条数较少的轨道；若屏太窄装不下，则退回按最紧间距排队（仍不重叠）。 */
   function dmChooseLayout() {
-    var W = dm.W, H = dm.H, N = DM_COUNT, lines = DM_LINES, size, i;
+    var W = dm.W, H = dm.H, N = DM_COUNT, lines = dmLines, size, i;
     var fallback = null;
     for (size = 16; size >= 11; size -= 0.5) {
       var G = Math.max(16, size * 1.5);
@@ -211,7 +253,8 @@
       }
       var nList = [];
       for (i = 0; i < L; i++) nList.push(i < nBig ? bigN : base);
-      var ok = (nBig === 0 || fitBig.length >= 8) && fitBig.length + fitSmall.length >= 12;
+      var needBig = Math.min(8, lines.length), needAll = Math.min(12, lines.length);
+      var ok = (nBig === 0 || fitBig.length >= needBig) && fitBig.length + fitSmall.length >= needAll;
       if (nBig > 0 && fitBig.length < 1) ok = false;
       var cand = { size: size, nList: nList, nBig: nBig, fitBig: fitBig, fitSmall: fitSmall, G: G };
       fallback = cand;
@@ -320,12 +363,12 @@
     if (!dm.mask && !dm.maskFailed) return;   /* 等剪影遮罩就绪再画，避免头像上先闪出弹幕 */
     var atlas = dm.atlas, ah = atlas.height;
     ctx.save();
-    ctx.globalAlpha = dm.alpha;
+    ctx.globalAlpha = dmEffAlpha();
     var lanes = dm.lanes, l, i, j, it, its, lane, maxX;
     for (l = 0; l < lanes.length; l++) {
       lane = lanes[l];
       its = lane.items;
-      var dv = lane.v * dt;
+      var dv = lane.v * dmCfg.speed * dt;
       for (i = 0; i < its.length; i++) {
         it = its[i];
         it.x -= dv;
@@ -415,11 +458,39 @@
 
   if (dmBtn) {
     dmSyncBtn();
-    dmBtn.addEventListener('click', function () {
+    var dmPressTimer = null, dmPressPoint = null, dmLongFired = false;
+    function dmCancelPress() {
+      if (dmPressTimer) { clearTimeout(dmPressTimer); dmPressTimer = null; }
+      dmBtn.classList.remove('is-pressing');
+    }
+    /* 长按 480ms 打开弹幕设置；轻点仍是开关 */
+    dmBtn.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      dmLongFired = false;
+      dmPressPoint = { x: e.clientX, y: e.clientY };
+      dmBtn.classList.add('is-pressing');
+      clearTimeout(dmPressTimer);
+      dmPressTimer = setTimeout(function () {
+        dmPressTimer = null;
+        dmLongFired = true;
+        dmBtn.classList.remove('is-pressing');
+        openDmSet();
+      }, 480);
+    });
+    dmBtn.addEventListener('pointermove', function (e) {
+      if (!dmPressTimer || !dmPressPoint) return;
+      if (Math.abs(e.clientX - dmPressPoint.x) > 9 || Math.abs(e.clientY - dmPressPoint.y) > 9) dmCancelPress();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+      dmBtn.addEventListener(ev, dmCancelPress);
+    });
+    dmBtn.addEventListener('click', function (e) {
+      if (dmLongFired) { dmLongFired = false; e.preventDefault(); return; }
       dmOn = !dmOn;
-      try { localStorage.setItem(DM_KEY, dmOn ? '1' : '0'); } catch (e) {}
+      try { localStorage.setItem(DM_KEY, dmOn ? '1' : '0'); } catch (err) {}
       dmSync();
     });
+    dmBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); openDmSet(); });
   }
   window.addEventListener('resize', function () {
     if (!dm.running) return;
@@ -439,6 +510,135 @@
     }
   });
   window.addEventListener('pagehide', function () { if (dm.running) dmStop(); });
+
+  /* ---------------- 弹幕设置面板（长按弹幕按钮弹出，改动实时预览） ---------------- */
+  var dmSet = $('#dmSet');
+  var dmText = $('#dmText');
+  var dmSpeed = $('#dmSpeed');
+  var dmOpacity = $('#dmOpacity');
+  var dmColor = $('#dmColor');
+  var dmColorAuto = $('#dmColorAuto');
+  var dmSpeedVal = $('#dmSpeedVal');
+  var dmOpacityVal = $('#dmOpacityVal');
+  var dmColorVal = $('#dmColorVal');
+  var dmSetTimer = null;
+  var dmTextTimer = null;
+
+  /* 文字/布局变化：重新挑字号分轨、重建图集与轨道 */
+  function dmRelayout() {
+    dmApplyText();
+    if (!dm.running || !dm.canvas) return;
+    var lay = dmChooseLayout();
+    if (!lay) return;
+    dmBuildSprites(lay.size);
+    dmSeedItems(lay);
+    dmPaint(0);
+  }
+  /* 颜色变化：只重建图集，轨道保持不动 */
+  function dmRepaintSprites() {
+    if (!dm.running || !dm.canvas) return;
+    dmBuildSprites(dm.size);
+    dmPaint(0);
+  }
+  function dmSyncSetUI(syncText) {
+    if (!dmSet) return;
+    if (syncText && dmText) dmText.value = dmCfg.text;
+    if (dmSpeed) {
+      dmSpeed.value = String(dmCfg.speed);
+      dmSpeedVal.textContent = dmCfg.speed.toFixed(1) + '×';
+    }
+    if (dmOpacity) {
+      var a = dmEffAlpha();
+      var lo = parseFloat(dmOpacity.min) || 0.02, hi = parseFloat(dmOpacity.max) || 0.4;
+      dmOpacity.value = String(Math.max(lo, Math.min(hi, a)));
+      dmOpacityVal.textContent = Math.round(a * 100) + '%';
+    }
+    if (dmColor) {
+      dmColor.value = dmEffColor();
+      dmColorVal.textContent = dmCfg.color ? dmCfg.color.toUpperCase() : '自动';
+      dmColorAuto.classList.toggle('is-active', !dmCfg.color);
+      dmColorAuto.setAttribute('aria-pressed', dmCfg.color ? 'false' : 'true');
+    }
+  }
+  function openDmSet() {
+    if (!dmSet) return;
+    clearTimeout(dmSetTimer);
+    if (!dmOn && !reduced) {         /* 打开设置时自动把弹幕点亮，方便实时预览 */
+      dmOn = true;
+      try { localStorage.setItem(DM_KEY, '1'); } catch (e) {}
+      dmSync();
+    }
+    dmSyncSetUI(true);
+    dmSet.hidden = false;
+    void dmSet.offsetWidth;
+    dmSet.classList.add('is-open');
+    var panel = dmSet.querySelector('.dm-set__panel');
+    if (panel) { try { panel.focus({ preventScroll: true }); } catch (e) { panel.focus(); } }
+  }
+  function closeDmSet() {
+    if (!dmSet || dmSet.hidden) return;
+    dmLongFired = false;              /* 关掉面板后清掉长按标记，避免吞掉下一次点击 */
+    clearTimeout(dmSetTimer);
+    dmSet.classList.remove('is-open');
+    dmSetTimer = setTimeout(function () { dmSet.hidden = true; }, 230);
+    if (dmBtn) { try { dmBtn.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  function dmResetCfg() {
+    dmCfg.text = ''; dmCfg.speed = 1; dmCfg.opacity = null; dmCfg.color = '';
+    dmSaveCfg();
+    dmSyncSetUI(true);
+    dmRelayout();
+  }
+  if (dmSet && dmText) {
+    dmSyncSetUI(true);
+    $('#dmSetDone').addEventListener('click', closeDmSet);
+    dmSet.addEventListener('click', function (e) {
+      if (e.target && e.target.classList && e.target.classList.contains('dm-set__scrim')) closeDmSet();
+    });
+    dmText.addEventListener('input', function () {
+      dmCfg.text = dmText.value.slice(0, 400);
+      clearTimeout(dmTextTimer);
+      dmTextTimer = setTimeout(function () { dmSaveCfg(); dmRelayout(); }, 180);
+    });
+    dmSpeed.addEventListener('input', function () {
+      var v = parseFloat(dmSpeed.value);
+      dmCfg.speed = isFinite(v) ? Math.max(0.3, Math.min(2.5, v)) : 1;
+      dmSpeedVal.textContent = dmCfg.speed.toFixed(1) + '×';
+      dmSaveCfg();
+    });
+    dmOpacity.addEventListener('input', function () {
+      var v = parseFloat(dmOpacity.value);
+      dmCfg.opacity = isFinite(v) ? Math.max(0.02, Math.min(0.4, v)) : 0.08;
+      dmOpacityVal.textContent = Math.round(dmCfg.opacity * 100) + '%';
+      dmSaveCfg();
+      if (dm.running) dmPaint(0);    /* 不透明度在绘制时应用，立刻重画一帧即可 */
+    });
+    dmColor.addEventListener('input', function () {
+      dmCfg.color = /^#[0-9a-fA-F]{6}$/.test(dmColor.value) ? dmColor.value.toLowerCase() : '';
+      dmSaveCfg();
+      dmSyncSetUI(false);
+      dmRepaintSprites();
+    });
+    dmColorAuto.addEventListener('click', function () {
+      dmCfg.color = '';
+      dmSaveCfg();
+      dmSyncSetUI(false);
+      dmRepaintSprites();
+    });
+    $('#dmReset').addEventListener('click', dmResetCfg);
+    /* Tab 焦点锁在设置面板内 */
+    dmSet.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var items = dmSet.querySelectorAll('.dm-set__panel button, .dm-set__panel textarea, .dm-set__panel input');
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === dmSet.querySelector('.dm-set__panel'))) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+    });
+  }
 
   /* ---------------- 检索地址（改书源只动这一个函数） ---------------- */
   function b64utf8(s) {
@@ -1133,6 +1333,7 @@
 
   /* ---------------- 路由 ---------------- */
   function route() {
+    if (dmSet && !dmSet.hidden) closeDmSet();
     if (readerOpen) closeReader(true);
     var key = (location.hash || '').replace(/^#\/?/, '').trim();
     if (key) showFigure(key); else showHome();
@@ -1141,6 +1342,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (dmSet && !dmSet.hidden) { closeDmSet(); return; }
     if (readerOpen) {
       if (readerMode === 'full') { setFullscreen(false); return; }
       closeReader();
