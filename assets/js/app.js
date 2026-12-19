@@ -1310,7 +1310,7 @@
     viewHome.hidden = false;
     document.body.classList.remove('on-figure');
     document.body.classList.add('on-home');
-    document.title = 'Internationale · 马恩列斯毛';
+    document.title = 'Internationale';
     enterView(viewHome);
     window.scrollTo(0, 0);
     dm.home = true;
@@ -1329,7 +1329,7 @@
     document.body.classList.remove('on-home');
 
     paintFigure(f);
-    document.title = f.name + ' · Internationale';
+    document.title = 'Internationale';
     enterView(viewFig);
     window.scrollTo(0, 0);
     dm.home = false;
