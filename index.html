@@ -118,11 +118,10 @@
       </article>
     </div>
   </section>
-  <button class="reader-pill" id="readerPill" type="button" aria-label="恢复阅读窗口" aria-hidden="true" tabindex="-1">
-    <svg class="reader-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3.2"></rect><path d="M8 9.4h8M8 13.2h5"></path></svg>
-    <span class="reader-pill__title" id="readerPillTitle"></span>
-  </button>
 </div>
+
+<!-- 右下角：最小化窗口托盘（最多 3 篇，每个迷你窗口单独还原 / 关闭） -->
+<div class="reader-dock" id="readerDock" role="region" aria-label="最小化的阅读窗口" hidden></div>
 
 <script src="assets/js/books.js"></script>
 <script src="assets/js/full/index.js"></script>
