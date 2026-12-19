@@ -8,11 +8,11 @@
 
 </div>
 
-![首页：五位导师版画、五个姓名与右下角最小化阅读托盘](docs/screenshots/home.png)
+![首页：五位导师版画、五个姓名与右下角最小化阅读托盘](https://qiushi1966.github.io/docs/screenshots/home.png)
 
-![首页：自定义满屏弹幕](docs/screenshots/home-danmaku.png)
+![首页：自定义满屏弹幕](https://qiushi1966.github.io/docs/screenshots/home-danmaku.png)
 
-![深色模式首页：暗红版画与右下角最小化阅读托盘](docs/screenshots/home-dark.png)
+![深色模式首页：暗红版画与右下角最小化阅读托盘](https://qiushi1966.github.io/docs/screenshots/home-dark.png)
 
 ## 简介
 
