@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>经典文库 · 马恩列斯毛</title>
-<meta name="description" content="马克思、恩格斯、列宁、斯大林、毛泽东经典著作书目与书源：在线阅读官方全文，或下载公有领域版本。">
+<meta name="description" content="马克思、恩格斯、列宁、斯大林、毛泽东：人物生平与著作目录。点书名可直接在官方学术库或公版书库中检索。">
 <meta name="theme-color" content="#fbfbfd" id="metaTheme">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="256x256" href="assets/img/favicon-256.png?v=2">
@@ -27,7 +27,6 @@
 <header class="topbar" id="topbar">
   <a class="brand" href="#/">经典文库</a>
   <div class="topbar__right">
-    <a class="quiet" href="life.html">生平</a>
     <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅色" aria-pressed="false">
       <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="4.2"></circle>
@@ -42,98 +41,45 @@
 
 <main id="app">
 
-  <!-- ================= 首页：只有五个人物按钮 ================= -->
+  <!-- ================= 首页：五位导师头像 ================= -->
   <section class="view" id="view-home">
-    <div class="wrap wrap--home">
-      <h1 class="sr-only">经典文库 · 马恩列斯毛</h1>
-      <nav class="figures" id="figures" aria-label="选择人物"></nav>
+    <div class="hero">
+      <h1 class="sr-only">经典文库：马克思、恩格斯、列宁、斯大林、毛泽东</h1>
+      <div class="hero__art">
+        <div class="hero__spots" id="spots" aria-hidden="true"></div>
+        <img src="assets/img/hero-five.webp" width="1198" height="672" alt="" fetchpriority="high" decoding="async">
+      </div>
+      <nav class="hero__names" id="heroNames" aria-label="选择人物"></nav>
     </div>
   </section>
 
-  <!-- ================= 人物专区 ================= -->
-  <section class="view" id="view-figure" hidden>
-    <div class="wrap">
+  <!-- ================= 人物页：简介 + 全部著作 ================= -->
+  <section class="view" id="view-fig" hidden>
+    <div class="wrap wrap--fig">
       <a class="back" href="#/">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M15 19l-7-7 7-7"></path>
         </svg>
-        全部人物
+        五位导师
       </a>
 
       <header class="fig-head">
-        <h2 id="figName"></h2>
+        <h2 class="fig-name" id="figName"></h2>
         <p class="fig-meta" id="figMeta"></p>
-        <p class="fig-desc" id="figDesc"></p>
+        <p class="fig-tag" id="figTag"></p>
       </header>
 
-      <div class="toolbar">
-        <label class="search" for="q">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="6.5"></circle>
-            <path d="M16 16l4.5 4.5"></path>
-          </svg>
-          <input id="q" type="search" placeholder="搜索书名、年份" autocomplete="off" spellcheck="false">
-        </label>
-        <div class="seg" id="seg" aria-label="按资源类型筛选"></div>
-        <span class="count" id="figCount"></span>
-      </div>
+      <div class="bio" id="figBio"></div>
 
-      <ol class="books" id="books"></ol>
-      <p class="empty" id="empty" hidden>没有匹配的书目。</p>
-
-      <a class="life-card" id="lifeEntry" href="life.html" hidden>
-        <span class="life-card__txt">
-          <span class="life-card__t">他的一生 · 一八九三 — 一九七六</span>
-          <span class="life-card__s">影像、年表与旧日的声音</span>
-        </span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 5l7 7-7 7"></path>
-        </svg>
-      </a>
+      <section class="works" aria-labelledby="worksTitle">
+        <h3 class="works__title" id="worksTitle">著作<span class="works__count" id="worksCount"></span></h3>
+        <ol class="works__list" id="works"></ol>
+        <p class="works__hint">点击书名，在新标签页打开检索结果，可在线查看或下载该书。</p>
+      </section>
     </div>
   </section>
 
 </main>
-
-<footer class="foot">
-  <div class="wrap">
-    <div class="foot__grid">
-      <div>
-        <h3>书源</h3>
-        <p>
-          中文全文多来自<a class="inline" href="https://www.qstheory.cn/zl/llzz/" target="_blank" rel="noopener">求是网 · 理论著作</a>与
-          <a class="inline" href="https://www.12371.cn/" target="_blank" rel="noopener">共产党员网</a>；
-          公版电子书来自<a class="inline" href="https://www.gutenberg.org/" target="_blank" rel="noopener">Project Gutenberg</a>；
-          馆藏检索指向<a class="inline" href="https://www.ncpssd.org/" target="_blank" rel="noopener">国家哲学社会科学文献中心</a>。
-        </p>
-      </div>
-      <div>
-        <h3>为什么没有 Z-Library</h3>
-        <p>
-          那类书库未经授权分发在版图书，各国法院已有侵权判决。本站不收录其链接，
-          只指向权利人放行或已进入公有领域的资源。想读的书若这里没有，可去文献中心或图书馆找。
-        </p>
-      </div>
-      <div>
-        <h3>维护</h3>
-        <p>
-          全部书目集中在 assets/js/books.js 一个文件里，改一行即可增删书或替换链接，不必动页面。
-          链接失效也在这里修。
-        </p>
-      </div>
-    </div>
-
-    <div class="foot__base">
-      <span>经典文库 · 仅供学习研究</span>
-      <a class="life-mini" href="life.html">
-        毛泽东 · 他的一生
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M9 5l7 7-7 7"></path>
-        </svg>
-      </a>
-    </div>
-  </div>
-</footer>
 
 <script src="assets/js/books.js"></script>
 <script src="assets/js/app.js"></script>
