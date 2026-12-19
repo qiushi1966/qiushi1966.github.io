@@ -99,6 +99,7 @@
   var DM_KEY = 'lib-danmaku';
   var DM_CFG_KEY = 'lib-danmaku-cfg';
   var DM_COUNT = 200;
+  var DM_BASE_SPEED = 44;               /* 基准速度 px/s，实际速度 = 基准 × 设置倍率 */
   var DM_FALLBACK = [
     '《阶级斗争》', '《一万年太久 只争朝夕》', '《资产阶级法权》', '《共产主义》',
     '《萧瑟秋风今又是 换了人间》', '《歌未竟 东方白》', '《全世界无产者 联合起来》',
@@ -125,7 +126,7 @@
     if (!o || typeof o !== 'object') return;
     if (typeof o.text === 'string') dmCfg.text = o.text.slice(0, 400);
     if (typeof o.speed === 'number' && isFinite(o.speed)) dmCfg.speed = Math.max(0.3, Math.min(2.5, o.speed));
-    if (typeof o.opacity === 'number' && isFinite(o.opacity)) dmCfg.opacity = Math.max(0.02, Math.min(0.4, o.opacity));
+    if (typeof o.opacity === 'number' && isFinite(o.opacity)) dmCfg.opacity = Math.max(0.02, Math.min(1, o.opacity));
     if (typeof o.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.color)) dmCfg.color = o.color.toLowerCase();
   })();
 
@@ -304,7 +305,8 @@
       for (k = 0; k < n; k++) if (picks[k].w > maxW) maxW = picks[k].w;
       var P = Math.max((W + maxW + G) / n, maxW + G + 0.5);
       if (n > 1) P = Math.max(P, (W + 2) / (n - 1));   /* 保证循环回位永远落在 W+2 之外，间距恒为 P 不乱 */
-      var lane = { y: 3 + pitch * (l + 0.5), v: 32 + Math.random() * 24, P: P, items: [] };
+      /* 所有轨道统一基准速度（44px/s），由设置里的速度倍率整体缩放，避免有的快有的慢 */
+      var lane = { y: 3 + pitch * (l + 0.5), v: DM_BASE_SPEED, P: P, items: [] };
       var phase = -Math.random() * P;
       for (k = 0; k < n; k++) lane.items.push({ s: picks[k], x: phase + k * P });
       dm.lanes.push(lane);
@@ -549,7 +551,7 @@
     }
     if (dmOpacity) {
       var a = dmEffAlpha();
-      var lo = parseFloat(dmOpacity.min) || 0.02, hi = parseFloat(dmOpacity.max) || 0.4;
+      var lo = parseFloat(dmOpacity.min) || 0.02, hi = parseFloat(dmOpacity.max) || 1;
       dmOpacity.value = String(Math.max(lo, Math.min(hi, a)));
       dmOpacityVal.textContent = Math.round(a * 100) + '%';
     }
@@ -608,7 +610,7 @@
     });
     dmOpacity.addEventListener('input', function () {
       var v = parseFloat(dmOpacity.value);
-      dmCfg.opacity = isFinite(v) ? Math.max(0.02, Math.min(0.4, v)) : 0.08;
+      dmCfg.opacity = isFinite(v) ? Math.max(0.02, Math.min(1, v)) : 0.08;
       dmOpacityVal.textContent = Math.round(dmCfg.opacity * 100) + '%';
       dmSaveCfg();
       if (dm.running) dmPaint(0);    /* 不透明度在绘制时应用，立刻重画一帧即可 */
