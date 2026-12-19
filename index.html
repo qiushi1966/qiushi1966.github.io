@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="256x256" href="assets/img/favicon-256.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/site.css?v=20261219n">
+<link rel="stylesheet" href="assets/css/site.css?v=20261219o">
 <script>
 /* 先定主题，避免闪白 */
 (function () {
@@ -328,8 +328,25 @@
   </section>
 </div>
 
+<!-- 隐藏彩蛋：下载弹窗（点击首页版画 10 次触发，平时不可见） -->
+<div class="egg" id="egg" hidden role="dialog" aria-modal="true" aria-labelledby="eggTitle">
+  <div class="egg__backdrop" data-egg-close></div>
+  <div class="egg__card" role="document">
+    <span class="egg__seal" aria-hidden="true">毛</span>
+    <p class="egg__eyebrow">EASTER EGG</p>
+    <h2 class="egg__title" id="eggTitle">毛泽东选集</h2>
+    <p class="egg__sub">第五至七卷 · 合订整理本</p>
+    <p class="egg__desc">你找到了藏在版画后面的这本书。点击下方按钮即可保存 PDF 到本地。</p>
+    <div class="egg__actions">
+      <a class="egg__download" href="assets/files/mao-selected-works-5-7.pdf" download="毛泽东选集_五至七卷_合订整理本.pdf">下载 PDF</a>
+      <button class="egg__close" id="eggClose" type="button" data-egg-close>关闭</button>
+    </div>
+    <p class="egg__meta">PDF · 约 15 MB</p>
+  </div>
+</div>
+
 <script src="assets/js/books.js"></script>
 <script src="assets/js/full/index.js"></script>
-<script src="assets/js/app.js?v=20261219n"></script>
+<script src="assets/js/app.js?v=20261219o"></script>
 </body>
 </html>
