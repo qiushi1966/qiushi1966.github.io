@@ -43,7 +43,12 @@
 
 [hidden]{ display:none !important; }
 
-html{ -webkit-text-size-adjust:100%; }
+html{
+  -webkit-text-size-adjust:100%;
+  /* 始终保留滚动条槽位：人物页可滚、首页不可滚，宽度一致，返回首页时版画不会横向跳动 */
+  overflow-y:scroll;
+  scrollbar-gutter:stable;
+}
 
 body{
   margin:0;
