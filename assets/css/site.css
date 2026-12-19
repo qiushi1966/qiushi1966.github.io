@@ -227,7 +227,7 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
   margin:0 auto;
   display:grid;
   grid-template-columns:repeat(3, minmax(0, 1fr));
-  gap:clamp(26px, 3.6vw, 56px);
+  gap:clamp(38px, 5.2vh, 60px) clamp(26px, 3.6vw, 56px);
   align-items:start;
 }
 .anthem__verse{
