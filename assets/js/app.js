@@ -1371,21 +1371,36 @@
   var egg = $('#egg');
   var eggArt = document.querySelector('.hero__art');
   var eggCount = 0;
-  function openEgg() {
+  var eggTimer = null;
+  function openEgg(x, y) {
     if (!egg) return;
+    if (eggTimer) { clearTimeout(eggTimer); eggTimer = null; }
+    egg.classList.remove('is-closing');
+    if (typeof x === 'number' && typeof y === 'number') {   /* .egg 铺满视口，点击点即弹出原点 */
+      egg.style.setProperty('--egg-x', Math.round(x) + 'px');
+      egg.style.setProperty('--egg-y', Math.round(y) + 'px');
+    }
     egg.hidden = false;
     var btn = egg.querySelector('.egg__close');
     if (btn) btn.focus();
   }
   function closeEgg() {
-    if (!egg || egg.hidden) return;
-    egg.hidden = true;
+    if (!egg || egg.hidden || egg.classList.contains('is-closing')) return;
+    egg.classList.add('is-closing');
+    eggTimer = setTimeout(function () {
+      egg.hidden = true;
+      egg.classList.remove('is-closing');
+      eggTimer = null;
+    }, 180);
   }
   if (eggArt && egg) {
-    eggArt.addEventListener('click', function () {
+    eggArt.addEventListener('click', function (e) {
       if (!egg.hidden) return;
       eggCount++;
-      if (eggCount >= 10) { eggCount = 0; openEgg(); }   /* 全程无任何视觉反馈 */
+      if (eggCount >= 10) {   /* 全程无任何视觉反馈 */
+        eggCount = 0;
+        openEgg(e.clientX, e.clientY);
+      }
     });
     egg.addEventListener('click', function (e) {
       if (e.target.closest('[data-egg-close]')) closeEgg();
