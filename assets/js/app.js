@@ -1367,9 +1367,35 @@
     prefetchFigure(f);
   }
 
+  /* ---------------- 隐藏彩蛋：点击版画 10 次弹出下载 ---------------- */
+  var egg = $('#egg');
+  var eggArt = document.querySelector('.hero__art');
+  var eggCount = 0;
+  function openEgg() {
+    if (!egg) return;
+    egg.hidden = false;
+    var btn = egg.querySelector('.egg__close');
+    if (btn) btn.focus();
+  }
+  function closeEgg() {
+    if (!egg || egg.hidden) return;
+    egg.hidden = true;
+  }
+  if (eggArt && egg) {
+    eggArt.addEventListener('click', function () {
+      if (!egg.hidden) return;
+      eggCount++;
+      if (eggCount >= 10) { eggCount = 0; openEgg(); }   /* 全程无任何视觉反馈 */
+    });
+    egg.addEventListener('click', function (e) {
+      if (e.target.closest('[data-egg-close]')) closeEgg();
+    });
+  }
+
   /* ---------------- 路由 ---------------- */
   function route() {
     if (dmSet && !dmSet.hidden) closeDmSet();
+    closeEgg();
     if (readerOpen) closeReader(true);
     var key = (location.hash || '').replace(/^#\/?/, '').trim();
     if (key) showFigure(key); else showHome();
@@ -1378,6 +1404,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (egg && !egg.hidden) { closeEgg(); return; }
     if (dmSet && !dmSet.hidden) { closeDmSet(); return; }
     if (readerOpen) {
       if (readerMode === 'full') { setFullscreen(false); return; }
