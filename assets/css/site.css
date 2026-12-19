@@ -408,16 +408,18 @@ html.reader-open body{ overflow:hidden; }
 .reader.is-full .reader__scrim{ opacity:0; }
 .reader.is-full .reader__bar{ padding-left:clamp(18px, 2vw, 26px); }
 
-/* 最小化（黄灯）：整体缩成右下角药丸的过渡态；容器不再拦截点击 */
+/* 最小化（黄灯）：窗口缩成右下角托盘里的迷你窗口；过渡态保持矩形圆角，不再变成圆弧胶囊 */
 .reader.is-mini{
   pointer-events:none;
 }
 .reader.is-mini .reader__scrim{ opacity:0; }
 .reader.is-mini .reader__panel{
   opacity:1;
-  border-radius:999px;
+  border-radius:16px;
   pointer-events:none;
+  box-shadow:0 16px 40px -16px rgba(0,0,0,.32), 0 2px 10px rgba(0,0,0,.08);
 }
+[data-theme="dark"] .reader.is-mini .reader__panel{ box-shadow:0 16px 40px -16px rgba(0,0,0,.85); }
 .reader.is-mini .reader__bar,
 .reader.is-mini .reader__scroll{
   opacity:0;
@@ -425,47 +427,136 @@ html.reader-open body{ overflow:hidden; }
 }
 .reader.is-mini-done .reader__panel{ visibility:hidden; }
 
-/* 最小化后的药丸（右下角，点击还原） */
-.reader-pill{
+/* ---------------- 右下角托盘：最多 3 个迷你窗口（紧凑，不挡视线） ---------------- */
+/* 只淡入淡出、不做位移，保证缩小时量到的卡片落点就是最终位置 */
+.reader-dock{
   position:fixed;
-  right:clamp(18px, 2.6vw, 34px);
-  bottom:clamp(18px, 2.6vw, 34px);
-  z-index:2;
-  display:flex; align-items:center; gap:9px;
-  height:46px;
-  max-width:min(320px, 74vw);
-  padding:0 20px 0 16px;
-  border-radius:999px;
+  right:clamp(14px, 2.2vw, 30px);
+  bottom:clamp(14px, 2.2vw, 30px);
+  z-index:110;
+  display:flex; align-items:center;
+  gap:6px;
+  max-width:calc(100vw - 24px);
+  padding:6px;
+  border-radius:18px;
   border:1px solid var(--line);
   background:var(--bar-bg);
-  -webkit-backdrop-filter:saturate(180%) blur(20px);
-  backdrop-filter:saturate(180%) blur(20px);
-  box-shadow:0 20px 48px -14px rgba(0,0,0,.34), 0 2px 10px rgba(0,0,0,.08);
-  color:var(--fg);
-  font-size:13.5px; font-weight:600; letter-spacing:.01em;
-  cursor:pointer;
+  -webkit-backdrop-filter:saturate(180%) blur(22px);
+  backdrop-filter:saturate(180%) blur(22px);
+  box-shadow:0 20px 50px -18px rgba(0,0,0,.34), 0 2px 10px rgba(0,0,0,.08);
   opacity:0;
-  transform:translateY(16px) scale(.86);
-  transform-origin:right bottom;
   pointer-events:none;
-  transition:opacity .26s ease, transform .44s var(--ease), box-shadow .25s ease;
+  transition:opacity .28s ease;
+}
+.reader-dock.is-on{ opacity:1; pointer-events:auto; }
+.reader-dock.is-away{ opacity:0; pointer-events:none; }
+
+.dock__item{
+  position:relative;
+  flex:0 1 auto;
+  width:148px;
+  min-width:0;
+  transition:transform .3s var(--ease), opacity .26s ease;
+}
+.dock__item.is-pre{ opacity:0; transform:translateY(6px) scale(.92); pointer-events:none; }
+.dock__item:hover{ transform:translateY(-2px); }
+
+.dock__card{
+  display:flex; align-items:center;
+  width:100%; height:44px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--surface);
+  color:var(--fg);
+  text-align:left;
+  cursor:pointer;
+  box-shadow:0 2px 6px rgba(0,0,0,.05), 0 8px 20px -12px rgba(0,0,0,.22);
+  transition:transform .22s var(--ease), box-shadow .3s var(--ease);
   -webkit-tap-highlight-color:transparent;
 }
-.reader-pill.is-on{
-  opacity:1;
-  transform:none;
-  pointer-events:auto;
+.dock__item:hover .dock__card{
+  box-shadow:0 4px 10px rgba(0,0,0,.07), 0 14px 26px -12px rgba(0,0,0,.28);
 }
-.reader-pill.is-on:hover{ transform:translateY(-2px) scale(1.015); }
-.reader-pill.is-on:active{ transform:scale(.965); }
-.reader-pill:focus-visible{ outline:2px solid var(--fg); outline-offset:3px; }
-.reader-pill__icon{ width:18px; height:18px; flex:none; color:var(--fg-2); }
-.reader-pill__title{
-  min-width:0;
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+.dock__card:active{ transform:scale(.97); }
+.dock__card:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(0,113,227,.42); }
+
+.dock__title{
+  display:block; flex:1; min-width:0;
+  overflow:hidden;
+  font-family:var(--font-display);
+  font-size:13px; font-weight:600;
+  letter-spacing:.01em; line-height:1.35;
+  white-space:nowrap;
 }
-[data-theme="dark"] .reader-pill{
-  box-shadow:0 20px 48px -14px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+/* 放不下时两端加一点渐隐，循环滚动进出更自然 */
+.dock__title.is-scrolling{
+  -webkit-mask-image:linear-gradient(90deg, transparent 0, #000 9px, #000 calc(100% - 9px), transparent 100%);
+  mask-image:linear-gradient(90deg, transparent 0, #000 9px, #000 calc(100% - 9px), transparent 100%);
+}
+.dock__track{
+  display:inline-flex;
+  white-space:nowrap;
+  will-change:transform;
+}
+.dock__t{ display:inline-block; }
+.dock__track.is-marquee{ animation:dockMarquee linear infinite; }
+.dock__track.is-marquee .dock__t{ padding-right:32px; }
+.dock__item:hover .dock__track.is-marquee{ animation-play-state:paused; }
+@keyframes dockMarquee{
+  from{ transform:translateX(0); }
+  to{ transform:translateX(-50%); }
+}
+
+/* 每篇单独关闭的小叉：悬停 / 聚焦时浮现，触屏设备常显 */
+.dock__x{
+  position:absolute; top:-7px; right:-7px;
+  width:22px; height:22px; padding:0;
+  display:grid; place-items:center;
+  border:1px solid var(--line);
+  border-radius:50%;
+  background:var(--surface);
+  color:var(--fg-2);
+  box-shadow:0 2px 6px rgba(0,0,0,.14);
+  cursor:pointer;
+  opacity:0; transform:scale(.8);
+  transition:opacity .2s ease, transform .22s var(--ease), background-color .2s ease, color .2s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.dock__x svg{ width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
+.dock__item:hover .dock__x,
+.dock__item:focus-within .dock__x{ opacity:1; transform:none; }
+.dock__x:hover{ background:var(--surface-2); color:var(--fg); }
+.dock__x:focus-visible{ outline:2px solid var(--fg); outline-offset:2px; }
+
+[data-theme="dark"] .reader-dock{
+  box-shadow:0 20px 50px -18px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.05);
+}
+[data-theme="dark"] .dock__card{
+  background:#242427;
+  box-shadow:0 2px 6px rgba(0,0,0,.45);
+}
+[data-theme="dark"] .dock__item:hover .dock__card{
+  box-shadow:0 6px 14px rgba(0,0,0,.5), 0 16px 30px -14px rgba(0,0,0,.7);
+}
+[data-theme="dark"] .dock__x{
+  background:#2c2c30;
+  border-color:rgba(255,255,255,.14);
+  box-shadow:0 2px 8px rgba(0,0,0,.6);
+}
+
+@media (hover:none){
+  .dock__x{ opacity:.92; transform:none; }
+}
+@media (max-width:640px){
+  .reader-dock{
+    right:12px; bottom:12px;
+    gap:5px; padding:5px;
+    border-radius:16px;
+  }
+  .dock__item{ width:124px; }
+  .dock__card{ height:40px; padding:0 10px; border-radius:12px; }
+  .dock__title{ font-size:12px; }
 }
 
 .reader__bar{
