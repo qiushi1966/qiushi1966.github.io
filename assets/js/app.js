@@ -62,15 +62,12 @@
   });
 
   /* ---------------- 顶栏滚动状态 ---------------- */
-  var ticking = false;
-  window.addEventListener('scroll', function () {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(function () {
-      if (topbar) topbar.classList.toggle('is-scrolled', window.pageYOffset > 8);
-      ticking = false;
-    });
-  }, { passive: true });
+  /* 直接切换类名，不依赖 requestAnimationFrame：后台标签页或节流时也不会漏掉 */
+  function syncBar() {
+    if (topbar) topbar.classList.toggle('is-scrolled', window.pageYOffset > 8);
+  }
+  window.addEventListener('scroll', syncBar, { passive: true });
+  syncBar();
 
   /* ---------------- 首页：只有五个姓名可点，头像不参与交互 ---------------- */
   /* 五个姓名严格等宽：每个占 20%，间隔自然一致 */
