@@ -100,6 +100,7 @@
   var DM_CFG_KEY = 'lib-danmaku-cfg';
   var DM_COUNT = 200;
   var DM_BASE_SPEED = 44;               /* 基准速度 px/s，实际速度 = 基准 × 设置倍率 */
+  var DM_SPD_MIN = 0.3, DM_SPD_MAX = 100;   /* 设置里可调速度范围：0.3× ~ 100×（滑杆按对数刻度映射） */
   var DM_FALLBACK = [
     '《阶级斗争》', '《一万年太久 只争朝夕》', '《资产阶级法权》', '《共产主义》',
     '《萧瑟秋风今又是 换了人间》', '《歌未竟 东方白》', '《全世界无产者 联合起来》',
@@ -125,7 +126,7 @@
     try { o = JSON.parse(localStorage.getItem(DM_CFG_KEY) || 'null'); } catch (e) {}
     if (!o || typeof o !== 'object') return;
     if (typeof o.text === 'string') dmCfg.text = o.text.slice(0, 400);
-    if (typeof o.speed === 'number' && isFinite(o.speed)) dmCfg.speed = Math.max(0.3, Math.min(2.5, o.speed));
+    if (typeof o.speed === 'number' && isFinite(o.speed)) dmCfg.speed = Math.max(DM_SPD_MIN, Math.min(DM_SPD_MAX, o.speed));
     if (typeof o.opacity === 'number' && isFinite(o.opacity)) dmCfg.opacity = Math.max(0.02, Math.min(1, o.opacity));
     if (typeof o.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.color)) dmCfg.color = o.color.toLowerCase();
   })();
@@ -550,6 +551,23 @@
   var dmColor = $('#dmColor');
   var dmColorAuto = $('#dmColorAuto');
   var dmSpeedVal = $('#dmSpeedVal');
+  /* 速度倍率 ⇄ 对数滑杆位置（0~1000）：低倍段细腻，右端直达 100× */
+  function dmFmtSpeed(v) {
+    return (v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v))) + '×';
+  }
+  function dmSpeedToSlider(v) {
+    var t = Math.log(Math.max(DM_SPD_MIN, Math.min(DM_SPD_MAX, v)) / DM_SPD_MIN) / Math.log(DM_SPD_MAX / DM_SPD_MIN);
+    return Math.round(t * 1000);
+  }
+  function dmSliderToSpeed(t) {
+    var v = DM_SPD_MIN * Math.pow(DM_SPD_MAX / DM_SPD_MIN, Math.max(0, Math.min(1000, t)) / 1000);
+    return v < 10 ? Math.round(v * 10) / 10 : Math.round(v);
+  }
+  function dmSyncSpeedUI() {
+    if (!dmSpeed) return;
+    dmSpeed.value = String(dmSpeedToSlider(dmCfg.speed));
+    if (dmSpeedVal) dmSpeedVal.textContent = dmFmtSpeed(dmCfg.speed);
+  }
   var dmOpacityVal = $('#dmOpacityVal');
   var dmColorVal = $('#dmColorVal');
   var dmSetTimer = null;
@@ -574,10 +592,7 @@
   function dmSyncSetUI(syncText) {
     if (!dmSet) return;
     if (syncText && dmText) dmText.value = dmCfg.text;
-    if (dmSpeed) {
-      dmSpeed.value = String(dmCfg.speed);
-      dmSpeedVal.textContent = dmCfg.speed.toFixed(1) + '×';
-    }
+    dmSyncSpeedUI();
     if (dmOpacity) {
       var a = dmEffAlpha();
       var lo = parseFloat(dmOpacity.min) || 0.02, hi = parseFloat(dmOpacity.max) || 1;
@@ -623,7 +638,7 @@
   if (dmSet && dmText) {
     /* 在脚本里再钉一次范围：即便页面 HTML 还是旧缓存（上限 40%），也能拉到 100% */
     dmOpacity.min = '0.02'; dmOpacity.max = '1'; dmOpacity.step = '0.01';
-    dmSpeed.min = '0.3'; dmSpeed.max = '2.5'; dmSpeed.step = '0.1';
+    dmSpeed.min = '0'; dmSpeed.max = '1000'; dmSpeed.step = '1';
     dmSyncSetUI(true);
     $('#dmSetDone').addEventListener('click', closeDmSet);
     dmSet.addEventListener('click', function (e) {
@@ -635,9 +650,9 @@
       dmTextTimer = setTimeout(function () { dmSaveCfg(); dmRelayout(); }, 180);
     });
     dmSpeed.addEventListener('input', function () {
-      var v = parseFloat(dmSpeed.value);
-      dmCfg.speed = isFinite(v) ? Math.max(0.3, Math.min(2.5, v)) : 1;
-      dmSpeedVal.textContent = dmCfg.speed.toFixed(1) + '×';
+      dmSpeed.value = String(Math.max(0, Math.min(1000, Math.round(parseFloat(dmSpeed.value) || 0))));
+      dmCfg.speed = isFinite(parseFloat(dmSpeed.value)) ? dmSliderToSpeed(parseFloat(dmSpeed.value)) : 1;
+      dmSyncSpeedUI();
       dmSaveCfg();
     });
     dmOpacity.addEventListener('input', function () {
