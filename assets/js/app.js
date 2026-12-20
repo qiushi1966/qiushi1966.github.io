@@ -359,6 +359,12 @@
     dmPaint(0);                       /* 改尺寸会清空画布，立刻补画一帧 */
   }
 
+  /* 速度滑杆超过 60% 后按比例叠加拖尾重影（0~1）；100× 时最强 */
+  function dmBlurAmt() {
+    var f = dmSpeedToSlider(dmCfg.speed) / 1000;
+    if (f <= 0.6) return 0;
+    return Math.min(1, (f - 0.6) / 0.4);
+  }
   function dmPaint(dt) {
     var ctx = dm.ctx;
     if (!ctx) return;
@@ -366,13 +372,17 @@
     ctx.clearRect(0, 0, W, H);
     if (!dm.mask && !dm.maskFailed) return;   /* 等剪影遮罩就绪再画，避免头像上先闪出弹幕 */
     var atlas = dm.atlas, ah = atlas.height;
+    var baseA = dmEffAlpha();
+    var blur = dmBlurAmt();
+    var ghosts = blur > 0.015 ? Math.min(5, 1 + Math.round(blur * 4)) : 0;   /* 1~5 层重影 */
     ctx.save();
-    ctx.globalAlpha = dmEffAlpha();
-    var lanes = dm.lanes, l, i, j, it, its, lane, maxX;
+    ctx.globalAlpha = baseA;
+    var lanes = dm.lanes, l, i, j, k, it, its, lane, maxX, dv, step, gx, ga, gk;
     for (l = 0; l < lanes.length; l++) {
       lane = lanes[l];
       its = lane.items;
-      var dv = lane.v * dmCfg.speed * dt;
+      dv = lane.v * dmCfg.speed * dt;
+      step = dv * 0.36;
       for (i = 0; i < its.length; i++) {
         it = its[i];
         it.x -= dv;
@@ -383,6 +393,18 @@
             if (j !== i && its[j].x > maxX) maxX = its[j].x;
           }
           it.x = (maxX < -1e8) ? W + 4 : Math.max(W + 2, maxX + lane.P);
+        }
+        if (ghosts) {
+          /* 向左飞 → 残影落在右侧（身后），越远越淡 */
+          for (k = ghosts; k >= 1; k--) {
+            gx = it.x + step * k;
+            if (gx > W + 2) continue;
+            ga = baseA * blur * 0.42 * (1 - (k - 1) / (ghosts + 1));
+            if (ga <= 0.004) continue;
+            ctx.globalAlpha = ga;
+            ctx.drawImage(atlas, it.s.x, 0, it.s.w, ah, gx | 0, (lane.y - ah / 2) | 0, it.s.w, ah);
+          }
+          ctx.globalAlpha = baseA;
         }
         ctx.drawImage(atlas, it.s.x, 0, it.s.w, ah, it.x | 0, (lane.y - ah / 2) | 0, it.s.w, ah);
       }
