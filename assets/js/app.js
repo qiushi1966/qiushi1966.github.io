@@ -98,7 +98,7 @@
        弹幕只在五个头像轮廓之外可见，经过人像内部（含脸部的白色留白）被完全挡住，轮廓外的空白处照常穿过。 */
   var DM_KEY = 'lib-danmaku';
   var DM_CFG_KEY = 'lib-danmaku-cfg';
-  var DM_COUNT = 200;
+  var DM_COUNT_MIN = 20, DM_COUNT_MAX = 400, DM_COUNT_DEF = 200;
   var DM_BASE_SPEED = 44;               /* 基准速度 px/s，实际速度 = 基准 × 设置倍率 */
   var DM_SPD_MIN = 0.3, DM_SPD_MAX = 100;   /* 设置里可调速度范围：0.3× ~ 100×（滑杆按对数刻度映射） */
   var DM_FALLBACK = [
@@ -119,8 +119,9 @@
     return out.length >= 12 ? out : DM_FALLBACK;
   })();
 
-  /* 弹幕设置：text 自定义文字（空 = 书籍名）、speed 倍率、opacity 不透明度（null = 跟随主题）、color 颜色（空 = 跟随主题） */
-  var dmCfg = { text: '', speed: 1, opacity: null, color: '' };
+  /* 弹幕设置：text 自定义文字（空 = 书籍名）、speed 倍率、opacity 不透明度（null = 跟随主题）、color 颜色（空 = 跟随主题）、
+     count 同屏弹幕总条数、blur 高速拖尾残影开关 */
+  var dmCfg = { text: '', speed: 1, opacity: null, color: '', count: DM_COUNT_DEF, blur: true };
   (function loadDmCfg() {
     var o = null;
     try { o = JSON.parse(localStorage.getItem(DM_CFG_KEY) || 'null'); } catch (e) {}
@@ -129,6 +130,8 @@
     if (typeof o.speed === 'number' && isFinite(o.speed)) dmCfg.speed = Math.max(DM_SPD_MIN, Math.min(DM_SPD_MAX, o.speed));
     if (typeof o.opacity === 'number' && isFinite(o.opacity)) dmCfg.opacity = Math.max(0.02, Math.min(1, o.opacity));
     if (typeof o.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.color)) dmCfg.color = o.color.toLowerCase();
+    if (typeof o.count === 'number' && isFinite(o.count)) dmCfg.count = Math.round(Math.max(DM_COUNT_MIN, Math.min(DM_COUNT_MAX, o.count)) / 10) * 10;
+    if (typeof o.blur === 'boolean') dmCfg.blur = o.blur;
   })();
 
   /* 输入框文字拆成若干条弹幕：换行、中英文逗号、顿号、分号分隔，去重，每条最长 28 字 */
@@ -234,7 +237,7 @@
   /* 选字号与轨道：从 16px 往下试，取能让 200 条同时上屏、互不重叠的最大字号。
      长书名只放进条数较少的轨道；若屏太窄装不下，则退回按最紧间距排队（仍不重叠）。 */
   function dmChooseLayout() {
-    var W = dm.W, H = dm.H, N = DM_COUNT, lines = dmLines, size, i;
+    var W = dm.W, H = dm.H, N = dmCfg.count, lines = dmLines, size, i;
     var fallback = null;
     for (size = 16; size >= 11; size -= 0.5) {
       var G = Math.max(16, size * 1.5);
@@ -361,6 +364,7 @@
 
   /* 速度滑杆超过 60% 后按比例叠加拖尾重影（0~1）；100× 时最强 */
   function dmBlurAmt() {
+    if (dmCfg.blur === false) return 0;
     var f = dmSpeedToSlider(dmCfg.speed) / 1000;
     if (f <= 0.6) return 0;
     return Math.min(1, (f - 0.6) / 0.4);
@@ -573,6 +577,10 @@
   var dmColor = $('#dmColor');
   var dmColorAuto = $('#dmColorAuto');
   var dmSpeedVal = $('#dmSpeedVal');
+  var dmCount = $('#dmCount');
+  var dmCountVal = $('#dmCountVal');
+  var dmBlur = $('#dmBlur');
+  var dmCountTimer = null;
   /* 速度倍率 ⇄ 对数滑杆位置（0~1000）：低倍段细腻，右端直达 100× */
   function dmFmtSpeed(v) {
     return (v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v))) + '×';
@@ -589,6 +597,15 @@
     if (!dmSpeed) return;
     dmSpeed.value = String(dmSpeedToSlider(dmCfg.speed));
     if (dmSpeedVal) dmSpeedVal.textContent = dmFmtSpeed(dmCfg.speed);
+  }
+  function dmSyncCountUI() {
+    if (dmCount) dmCount.value = String(dmCfg.count);
+    if (dmCountVal) dmCountVal.textContent = dmCfg.count + ' 条';
+  }
+  function dmSyncBlurUI() {
+    if (!dmBlur) return;
+    dmBlur.classList.toggle('is-on', dmCfg.blur !== false);
+    dmBlur.setAttribute('aria-checked', dmCfg.blur !== false ? 'true' : 'false');
   }
   var dmOpacityVal = $('#dmOpacityVal');
   var dmColorVal = $('#dmColorVal');
@@ -615,6 +632,8 @@
     if (!dmSet) return;
     if (syncText && dmText) dmText.value = dmCfg.text;
     dmSyncSpeedUI();
+    dmSyncCountUI();
+    dmSyncBlurUI();
     if (dmOpacity) {
       var a = dmEffAlpha();
       var lo = parseFloat(dmOpacity.min) || 0.02, hi = parseFloat(dmOpacity.max) || 1;
@@ -652,7 +671,7 @@
     if (dmBtn) { try { dmBtn.focus({ preventScroll: true }); } catch (e) {} }
   }
   function dmResetCfg() {
-    dmCfg.text = ''; dmCfg.speed = 1; dmCfg.opacity = null; dmCfg.color = '';
+    dmCfg.text = ''; dmCfg.speed = 1; dmCfg.opacity = null; dmCfg.color = ''; dmCfg.count = DM_COUNT_DEF; dmCfg.blur = true;
     dmSaveCfg();
     dmSyncSetUI(true);
     dmRelayout();
@@ -661,6 +680,7 @@
     /* 在脚本里再钉一次范围：即便页面 HTML 还是旧缓存（上限 40%），也能拉到 100% */
     dmOpacity.min = '0.02'; dmOpacity.max = '1'; dmOpacity.step = '0.01';
     dmSpeed.min = '0'; dmSpeed.max = '1000'; dmSpeed.step = '1';
+    if (dmCount) { dmCount.min = String(DM_COUNT_MIN); dmCount.max = String(DM_COUNT_MAX); dmCount.step = '10'; }
     dmSyncSetUI(true);
     $('#dmSetDone').addEventListener('click', closeDmSet);
     dmSet.addEventListener('click', function (e) {
@@ -676,6 +696,20 @@
       dmCfg.speed = isFinite(parseFloat(dmSpeed.value)) ? dmSliderToSpeed(parseFloat(dmSpeed.value)) : 1;
       dmSyncSpeedUI();
       dmSaveCfg();
+    });
+    if (dmCount) dmCount.addEventListener('input', function () {
+      var v = parseFloat(dmCount.value);
+      dmCfg.count = isFinite(v) ? Math.round(Math.max(DM_COUNT_MIN, Math.min(DM_COUNT_MAX, v)) / 10) * 10 : DM_COUNT_DEF;
+      dmCfg.count = Math.max(DM_COUNT_MIN, Math.min(DM_COUNT_MAX, dmCfg.count));
+      dmSyncCountUI();
+      clearTimeout(dmCountTimer);
+      dmCountTimer = setTimeout(function () { dmSaveCfg(); dmRelayout(); }, 160);
+    });
+    if (dmBlur) dmBlur.addEventListener('click', function () {
+      dmCfg.blur = dmCfg.blur === false;
+      dmSyncBlurUI();
+      dmSaveCfg();
+      if (dm.canvas) dmPaint(0);
     });
     dmOpacity.addEventListener('input', function () {
       var v = parseFloat(dmOpacity.value);
