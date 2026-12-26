@@ -186,6 +186,35 @@ body.on-home .brand{ visibility:hidden; pointer-events:none; }
   letter-spacing:.04em; text-indent:.04em;
   line-height:1.06;
 }
+/* 点“国际歌”三个字播放/暂停：播放时放大一圈，临近结尾或手动点击自动缩回 */
+.anthem__play{
+  display:inline-block;
+  margin:0; padding:0;
+  border:0; background:transparent;
+  font:inherit; color:inherit;
+  letter-spacing:inherit; line-height:inherit; text-indent:inherit;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transform-origin:50% 55%;
+  transition:transform .62s cubic-bezier(.22,1.35,.36,1), opacity .22s ease;
+}
+.anthem__play-text{ display:inline-block; }
+.anthem__play:hover{ opacity:.8; }
+.anthem__play:active{ transform:scale(.975); transition-duration:.16s; }
+.anthem__play.is-playing{ transform:scale(1.16); }
+.anthem__play:focus-visible{ box-shadow:none; outline:2px solid rgba(0,113,227,.55); outline-offset:8px; border-radius:18px; }
+.anthem__ver{
+  display:inline-flex; align-items:center; gap:6px;
+  margin:18px auto 0; height:30px; padding:0 12px;
+  border:0; border-radius:999px;
+  background:transparent; color:var(--fg-3);
+  font-size:12px; letter-spacing:.1em;
+  opacity:.62; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:opacity .2s ease, background-color .2s ease, color .2s ease;
+}
+.anthem__ver svg{ width:13px; height:13px; }
+.anthem__ver:hover{ opacity:1; color:var(--fg-2); background:var(--hot); }
 .anthem__sub{
   margin:16px 0 0;
   font-size:clamp(14.5px, 1.25vw, 17px);
@@ -1151,6 +1180,138 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   .dm-textarea{ min-height:68px; }
 }
 
+/* ---------------- 国际歌：版本选择面板 ---------------- */
+.tracks{
+  position:fixed; inset:0; z-index:320;
+  display:flex; align-items:center; justify-content:center;
+  padding:20px;
+}
+.tracks__backdrop{
+  position:absolute; inset:0;
+  background:rgba(0,0,0,.26);
+  -webkit-backdrop-filter:blur(26px) saturate(1.4);
+  backdrop-filter:blur(26px) saturate(1.4);
+  animation:eggFade .3s ease both;
+}
+[data-theme="dark"] .tracks__backdrop{ background:rgba(0,0,0,.5); }
+.tracks__card{
+  position:relative;
+  width:min(520px, 100%);
+  max-height:min(78vh, 640px);
+  display:flex; flex-direction:column;
+  padding:24px 22px 18px;
+  border:1px solid rgba(255,255,255,.62);
+  border-radius:32px;
+  background:rgba(255,255,255,.78);
+  -webkit-backdrop-filter:blur(44px) saturate(180%);
+  backdrop-filter:blur(44px) saturate(180%);
+  color:var(--fg);
+  box-shadow:
+    0 0 0 .5px rgba(0,0,0,.06),
+    0 2px 6px rgba(0,0,0,.05),
+    0 14px 36px rgba(0,0,0,.14),
+    0 44px 96px rgba(0,0,0,.22),
+    inset 0 1px 0 rgba(255,255,255,.8);
+  animation:eggPop .34s cubic-bezier(.2,.9,.3,1.06) both;
+}
+[data-theme="dark"] .tracks__card{
+  border-color:rgba(255,255,255,.12);
+  background:rgba(28,28,30,.78);
+  box-shadow:
+    0 0 0 .5px rgba(255,255,255,.06),
+    0 14px 36px rgba(0,0,0,.4),
+    0 44px 96px rgba(0,0,0,.55),
+    inset 0 1px 0 rgba(255,255,255,.1);
+}
+.tracks.is-closing .tracks__card{ animation:eggOut .18s ease both; }
+.tracks.is-closing .tracks__backdrop{ animation:eggFadeOut .18s ease both; }
+.tracks__head{
+  flex:none;
+  display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+  padding:0 6px; margin-bottom:14px;
+}
+.tracks__eyebrow{
+  margin:0 0 5px;
+  font-family:var(--font-display);
+  font-size:10.5px; font-weight:600; letter-spacing:.26em;
+  color:var(--fg-3);
+}
+.tracks__title{
+  margin:0;
+  font-family:var(--font-display);
+  font-size:24px; font-weight:700; letter-spacing:.03em;
+}
+.tracks__done{
+  flex:none;
+  height:32px; padding:0 16px;
+  border:0; border-radius:999px;
+  background:var(--fg); color:var(--bg);
+  font-size:13px; font-weight:600; letter-spacing:.02em;
+  cursor:pointer;
+  transition:opacity .2s ease, transform .2s var(--ease);
+}
+.tracks__done:hover{ opacity:.85; }
+.tracks__done:active{ transform:scale(.96); }
+.tracks__list{
+  flex:1; min-height:0;
+  margin:0; padding:0 4px 0 0;
+  list-style:none;
+  overflow-y:auto;
+  display:flex; flex-direction:column; gap:4px;
+}
+.track{
+  width:100%;
+  display:flex; align-items:center; gap:12px;
+  padding:12px 12px;
+  border:0; border-radius:16px;
+  background:transparent; color:var(--fg);
+  text-align:left; cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color .18s ease, transform .2s var(--ease);
+}
+.track:hover{ background:var(--hot); }
+.track:active{ transform:scale(.985); }
+.track.is-current{ background:rgba(120,120,128,.13); }
+[data-theme="dark"] .track.is-current{ background:rgba(255,255,255,.09); }
+.track__idx{
+  flex:none; width:24px;
+  font-size:12px; font-weight:600;
+  color:var(--fg-3);
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+.track__body{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.track__title{
+  font-family:var(--font-display);
+  font-size:15px; font-weight:600; letter-spacing:.01em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.track__note{
+  font-size:12px; color:var(--fg-3); letter-spacing:.01em;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.track__tag{
+  flex:none;
+  display:inline-flex; align-items:center; gap:5px;
+  font-size:11px; font-weight:600; letter-spacing:.04em;
+  color:var(--fg-3);
+}
+.track__tag i{
+  width:6px; height:6px; border-radius:50%;
+  background:#b02222;
+  display:none;
+}
+.track.is-current .track__tag{ color:var(--fg); }
+.track.is-current .track__tag i{ display:block; }
+.track.is-current.is-playing .track__tag i{ animation:trackPulse 1.1s ease-in-out infinite; }
+@keyframes trackPulse{ 0%,100%{ opacity:1; } 50%{ opacity:.25; } }
+.tracks__note{
+  flex:none;
+  margin:12px 6px 0; padding-top:12px;
+  border-top:1px solid var(--line-soft);
+  font-size:12px; line-height:1.5; color:var(--fg-3);
+}
+
 /* ---------------- 隐藏彩蛋：Apple 流体风格下载弹窗 ---------------- */
 .egg{
   position:fixed; inset:0; z-index:300;
@@ -1323,4 +1484,6 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 @media (prefers-reduced-motion: reduce){
   .egg__card, .egg__backdrop, .egg.is-closing .egg__card, .egg.is-closing .egg__backdrop{ animation:none; }
   .egg__download, .egg__close{ transition:none; }
+  .anthem__play{ transition:none; }
+  .tracks__card, .tracks__backdrop, .tracks.is-closing .tracks__card, .tracks.is-closing .tracks__backdrop{ animation:none; }
 }
