@@ -1478,10 +1478,160 @@
     });
   }
 
+  /* ---------------- 《国际歌》播放器 + 版本选择 ---------------- */
+  var audio = $('#anthemAudio');
+  var anthemPlay = $('#anthemPlay');
+  var anthemVerBtn = $('#anthemVerBtn');
+  var tracksBox = $('#tracks');
+  var tracksList = $('#tracksList');
+  var tracksDone = $('#tracksDone');
+  var tracksTimer = null;
+  var trackList = (window.TRACKS && window.TRACKS.length) ? window.TRACKS : [
+    { id: 'default', title: '国际歌', note: '1871 年的今天，巴黎公社 · Hi-Res', src: 'assets/audio/guojige.m4a' }
+  ];
+  var TRACK_KEY = 'lib-anthem-track';
+  var trackIdx = 0;
+  try {
+    var savedTrack = localStorage.getItem(TRACK_KEY);
+    for (var ti = 0; ti < trackList.length; ti++) {
+      if (trackList[ti].id === savedTrack) { trackIdx = ti; break; }
+    }
+  } catch (e) {}
+  var autoShrunk = false;
+
+  function trackSrc(i) {
+    var src = trackList[i] && trackList[i].src;
+    return src ? encodeURI(src) : '';
+  }
+  function setBig(on) {
+    if (!anthemPlay) return;
+    anthemPlay.classList.toggle('is-playing', !!on);
+  }
+  function syncPlayAria() {
+    if (!anthemPlay || !audio) return;
+    var playing = !audio.paused && !audio.ended;
+    anthemPlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    anthemPlay.setAttribute('aria-label', playing ? '暂停《国际歌》' : '播放《国际歌》');
+  }
+  function ensureTrackLoaded() {
+    if (!audio) return;
+    var src = trackSrc(trackIdx);
+    if (!audio.getAttribute('src') && src) audio.src = src;
+  }
+  function playAnthem() {
+    if (!audio) return;
+    ensureTrackLoaded();
+    autoShrunk = false;
+    var p = audio.play();
+    if (p && typeof p.catch === 'function') p.catch(function () { setBig(false); syncPlayAria(); });
+  }
+  function pauseAnthem() {
+    if (!audio) return;
+    audio.pause();
+    setBig(false);
+  }
+  function pickTrack(idx) {
+    if (!audio || !trackList[idx]) return;
+    trackIdx = idx;
+    try { localStorage.setItem(TRACK_KEY, trackList[idx].id); } catch (e) {}
+    audio.pause();
+    autoShrunk = false;
+    audio.src = trackSrc(idx);
+    audio.load();
+    playAnthem();
+  }
+  if (audio && anthemPlay) {
+    ensureTrackLoaded();
+    anthemPlay.addEventListener('click', function () {
+      if (audio.paused || audio.ended) playAnthem(); else pauseAnthem();
+    });
+    audio.addEventListener('play', function () {
+      autoShrunk = false;
+      setBig(true);
+      syncPlayAria();
+      renderTracks();
+    });
+    audio.addEventListener('pause', function () {
+      setBig(false);
+      syncPlayAria();
+      renderTracks();
+    });
+    audio.addEventListener('ended', function () {
+      autoShrunk = false;
+      setBig(false);
+      syncPlayAria();
+      renderTracks();
+    });
+    audio.addEventListener('timeupdate', function () {
+      if (audio.paused || autoShrunk) return;
+      var d = audio.duration;
+      if (!isFinite(d) || d <= 0) return;
+      var remain = d - audio.currentTime;
+      var lead = Math.max(8, Math.min(15, d * 0.1));   /* 临近尾声（约最后 10%，8~15 秒）自动缩回 */
+      if (remain <= lead) {
+        autoShrunk = true;
+        setBig(false);
+      }
+    });
+    audio.addEventListener('error', function () { setBig(false); syncPlayAria(); });
+  }
+
+  function renderTracks() {
+    if (!tracksList) return;
+    var playing = !!(audio && !audio.paused && !audio.ended);
+    var html = '';
+    for (var i = 0; i < trackList.length; i++) {
+      var t = trackList[i];
+      var cur = i === trackIdx;
+      var title = String(t.title || '国际歌').replace(/[<>&]/g, function (c) { return c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&amp;'; });
+      var note = String(t.note || '').replace(/[<>&]/g, function (c) { return c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&amp;'; });
+      html += '<li><button class="track' + (cur ? ' is-current' : '') + (cur && playing ? ' is-playing' : '') + '" type="button" data-track="' + i + '"' + (cur ? ' aria-current="true"' : '') + '>' +
+        '<span class="track__idx">' + (i + 1) + '</span>' +
+        '<span class="track__body"><span class="track__title">' + title + '</span>' + (note ? '<span class="track__note">' + note + '</span>' : '') + '</span>' +
+        '<span class="track__tag"><i></i>' + (cur ? (playing ? '播放中' : '当前') : '') + '</span>' +
+        '</button></li>';
+    }
+    tracksList.innerHTML = html;
+  }
+  function openTracks() {
+    if (!tracksBox) return;
+    if (tracksTimer) { clearTimeout(tracksTimer); tracksTimer = null; }
+    tracksBox.classList.remove('is-closing');
+    renderTracks();
+    tracksBox.hidden = false;
+    var card = tracksBox.querySelector('.tracks__card');
+    if (card) { try { card.focus({ preventScroll: true }); } catch (e) { card.focus(); } }
+  }
+  function closeTracks() {
+    if (!tracksBox || tracksBox.hidden || tracksBox.classList.contains('is-closing')) return;
+    tracksBox.classList.add('is-closing');
+    tracksTimer = setTimeout(function () {
+      tracksBox.hidden = true;
+      tracksBox.classList.remove('is-closing');
+      tracksTimer = null;
+    }, 180);
+    if (anthemVerBtn) { try { anthemVerBtn.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  if (tracksBox) {
+    renderTracks();
+    if (anthemVerBtn) anthemVerBtn.addEventListener('click', openTracks);
+    if (tracksDone) tracksDone.addEventListener('click', closeTracks);
+    tracksBox.addEventListener('click', function (e) {
+      if (e.target.closest('[data-tracks-close]')) { closeTracks(); return; }
+      var btn = e.target.closest('.track');
+      if (btn) {
+        var idx = parseInt(btn.getAttribute('data-track'), 10);
+        if (idx === trackIdx) { if (audio && audio.paused) playAnthem(); closeTracks(); }
+        else { pickTrack(idx); closeTracks(); }
+      }
+    });
+  }
+
   /* ---------------- 路由 ---------------- */
   function route() {
     if (dmSet && !dmSet.hidden) closeDmSet();
     closeEgg();
+    closeTracks();
     if (readerOpen) closeReader(true);
     var key = (location.hash || '').replace(/^#\/?/, '').trim();
     if (key) showFigure(key); else showHome();
@@ -1491,6 +1641,7 @@
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (egg && !egg.hidden) { closeEgg(); return; }
+    if (tracksBox && !tracksBox.hidden) { closeTracks(); return; }
     if (dmSet && !dmSet.hidden) { closeDmSet(); return; }
     if (readerOpen) {
       if (readerMode === 'full') { setFullscreen(false); return; }
