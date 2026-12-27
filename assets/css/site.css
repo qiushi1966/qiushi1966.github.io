@@ -1505,11 +1505,11 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   border:0;
   border-radius:0;
   overflow:hidden;
-  background:radial-gradient(120% 110% at 50% 44%, #ffffff 0%, #f6f6f8 55%, #eeeef1 100%);
+  background:var(--bg);
   box-shadow:none;
 }
 [data-theme="dark"] .theory__stage{
-  background:radial-gradient(120% 110% at 50% 44%, #1a1a1c 0%, #0e0e10 55%, #060607 100%);
+  background:var(--bg);
   border-color:transparent;
   box-shadow:none;
 }
