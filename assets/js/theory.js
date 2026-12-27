@@ -1,10 +1,11 @@
 /* =========================================================
-   《国际歌》前「理论脑图」：Canvas 3D 关系网络
+   《国际歌》前「理论脑图」：纯点线的 Canvas 3D 关系网络
    ---------------------------------------------------------
-   · 90 个词条（马克思主义 / 列宁主义 / 毛泽东思想 / 毛泽东主义）在 3D 空间里
-     排布成脑形两半球，自动缓慢旋转，可拖动旋转（带惯性）；
+   · 词条（马克思主义 / 列宁主义 / 毛泽东主义）在 3D 空间里排布成脑形两半球
+     （点 + 连线构成，无填充底壳），自动缓慢旋转，可拖动旋转（带惯性）、
+     滚轮 / 双指捏合 / 按钮缩放；
    · 悬停高亮该节点及其关联连线；点击选中并在左下角玻璃卡片显示释义；
-   · 左侧流派图例可聚焦某一流派；滚出视野自动暂停 rAF，省电省内存；
+   · 流派图例可聚焦某一流派；滚出视野自动暂停 rAF，省电省内存；
    · 纯 2D Canvas 自写 3D 投影，无任何第三方库。
    ========================================================= */
 (function () {
@@ -65,19 +66,27 @@
     var ring = Math.sqrt(Math.max(0, 1 - u * u));
     var r = contourR(phi);
     /* 脑回：沿轮廓和侧面的小幅褶皱 */
-    r *= 1 + 0.045 * (Math.sin(phi * 7.0 + u * 3.4 + sign) * 0.55 + Math.sin(phi * 12.0 - u * 4.6 + sign * 0.7) * 0.45);
+    r *= 1 + 0.032 * (Math.sin(phi * 6.0 + u * 2.6 + sign) * 0.55 + Math.sin(phi * 10.0 - u * 3.4 + sign * 0.7) * 0.45);
     var x = sign * 0.44 + 0.40 * u;
     /* 纵裂两侧压平，两半球间留 0.10 的缝 */
     if (sign < 0) { if (x > -0.052) x = -0.052 - Math.abs(u) * 0.012; }
     else { if (x < 0.052) x = 0.052 + Math.abs(u) * 0.012; }
     return [x, CONT_Y + Math.sin(phi) * r * ring, Math.cos(phi) * r * ring];
   }
+  /* 结构化铺点：内→外分成 nU 条带，每条带沿脑轮廓等角分布（相邻带错开半格），
+     近邻连线自然形成沿脑回轮廓的线框，侧视时能清楚看出大脑形状 */
   function hemispherePoints(sign, total) {
-    var pts = [], k, ux, phi;
-    for (k = 0; k < total; k++) {
-      ux = 1 - 2 * (k + 0.5) / total;
-      phi = k * 2.399963229728653 + (sign > 0 ? 1.1 : 0.25);
-      pts.push(brainVert(sign, ux, phi));
+    var pts = [], ux, phi;
+    var nU = total >= 40 ? 5 : (total >= 24 ? 4 : 3);
+    var base = Math.floor(total / nU), rem = total % nU;
+    var offset = sign > 0 ? Math.PI * 0.5 : 0;
+    for (var j = 0; j < nU; j++) {
+      var cnt = base + (j < rem ? 1 : 0);
+      ux = -1 + 2 * (j + 0.5) / nU;
+      for (var m = 0; m < cnt; m++) {
+        phi = offset + Math.PI * 2 * (m + (j % 2 ? 0.5 : 0)) / cnt;
+        pts.push(brainVert(sign, ux, phi));
+      }
     }
     return pts;
   }
@@ -94,139 +103,52 @@
     ];
   }
 
-  var byGroup = { marx: [], lenin: [], mao: [], maoism: [] };
+  var byGroup = { marx: [], lenin: [], maoism: [] };
   for (i = 0; i < N; i++) if (byGroup[nodes[i].g]) byGroup[nodes[i].g].push(i);
 
   var pos = new Float64Array(N * 3);
   (function place() {
     var k, pts, gIndices;
-    /* 左半球：马克思主义（前上）+ 毛泽东主义（后下） */
-    var leftCount = byGroup.marx.length + byGroup.maoism.length;
-    pts = hemispherePoints(-1, leftCount);
-    pts.sort(function (p, q) { return q[2] - p[2]; });
-    gIndices = byGroup.marx.concat(byGroup.maoism);
-    for (k = 0; k < gIndices.length; k++) {
-      pos[gIndices[k] * 3] = pts[k][0];
-      pos[gIndices[k] * 3 + 1] = pts[k][1];
-      pos[gIndices[k] * 3 + 2] = pts[k][2];
-    }
-    /* 右半球：列宁主义（前上）+ 毛泽东思想主体（后下），另留 8 个小脑、2 个脑干给毛泽东思想 */
+    /* 小脑 8 个、脑干 4 个，均从毛泽东主义组取；剩余节点左右半球各半 */
     var CEREB = 8, STEM = 4;
-    var maoBody = Math.max(0, byGroup.mao.length - CEREB - STEM);
-    var rightCount = byGroup.lenin.length + maoBody;
-    pts = hemispherePoints(1, rightCount);
+    var tail = CEREB + STEM;
+    var bodyTotal = Math.max(0, N - tail);
+    var targetLeft = Math.round(bodyTotal / 2);
+    var leftTake = Math.max(0, Math.min(byGroup.maoism.length, targetLeft - byGroup.marx.length));
+    var maoRest = byGroup.maoism.slice(leftTake);
+    var maoBody = Math.max(0, maoRest.length - tail);
+
+    /* 左半球：马克思主义（前上）+ 毛泽东主义一部分（后下） */
+    var leftIdx = byGroup.marx.concat(byGroup.maoism.slice(0, leftTake));
+    pts = hemispherePoints(-1, leftIdx.length);
     pts.sort(function (p, q) { return q[2] - p[2]; });
-    gIndices = byGroup.lenin.concat(byGroup.mao.slice(0, maoBody));
-    for (k = 0; k < gIndices.length; k++) {
-      pos[gIndices[k] * 3] = pts[k][0];
-      pos[gIndices[k] * 3 + 1] = pts[k][1];
-      pos[gIndices[k] * 3 + 2] = pts[k][2];
+    for (k = 0; k < leftIdx.length; k++) {
+      pos[leftIdx[k] * 3] = pts[k][0];
+      pos[leftIdx[k] * 3 + 1] = pts[k][1];
+      pos[leftIdx[k] * 3 + 2] = pts[k][2];
     }
-    /* 小脑 4+4、脑干 2 */
-    var rest = byGroup.mao.slice(maoBody);
+
+    /* 右半球：列宁主义（前上）+ 毛泽东主义主体（后下） */
+    var rightIdx = byGroup.lenin.concat(maoRest.slice(0, maoBody));
+    pts = hemispherePoints(1, rightIdx.length);
+    pts.sort(function (p, q) { return q[2] - p[2]; });
+    for (k = 0; k < rightIdx.length; k++) {
+      pos[rightIdx[k] * 3] = pts[k][0];
+      pos[rightIdx[k] * 3 + 1] = pts[k][1];
+      pos[rightIdx[k] * 3 + 2] = pts[k][2];
+    }
+
+    /* 小脑 4+4、脑干 4 */
+    var rest = maoRest.slice(maoBody);
     for (k = 0; k < CEREB && k < rest.length; k++) {
       var cp = cerebellumPoint(k % 2 ? 1 : -1, Math.floor(k / 2), CEREB / 2);
       pos[rest[k] * 3] = cp[0]; pos[rest[k] * 3 + 1] = cp[1]; pos[rest[k] * 3 + 2] = cp[2];
     }
-    var stems = [[0.0, -0.56, -0.27], [0.0, -0.66, -0.31], [0.0, -0.76, -0.36], [0.0, -0.85, -0.42]];
+    var stems = [[0.0, -0.52, -0.26], [0.0, -0.61, -0.29], [0.0, -0.70, -0.33], [0.0, -0.78, -0.37]];
     for (k = 0; k < STEM && CEREB + k < rest.length; k++) {
       var st = stems[k];
       pos[rest[CEREB + k] * 3] = st[0]; pos[rest[CEREB + k] * 3 + 1] = st[1]; pos[rest[CEREB + k] * 3 + 2] = st[2];
     }
-  })();
-  /* ---------------- 3D 脑体表面网格（带平滑法线的立体雕塑，垫在连线与节点后面） ---------------- */
-  var MESH = { verts: [], faces: [] };
-  (function buildMesh() {
-    function norm3(v) {
-      var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
-      return [v[0] / l, v[1] / l, v[2] / l];
-    }
-    function addParamVertex(fn, u, phi, center) {
-      var p = fn(u, phi), eps = 0.004;
-      var uc = Math.max(-0.9995, Math.min(0.9995, u));
-      var pu = fn(Math.min(0.9995, uc + eps), phi), pd = fn(Math.max(-0.9995, uc - eps), phi);
-      var pp = fn(uc, phi + eps), pm = fn(uc, phi - eps);
-      var du = [pu[0] - pd[0], pu[1] - pd[1], pu[2] - pd[2]];
-      var dp = [pp[0] - pm[0], pp[1] - pm[1], pp[2] - pm[2]];
-      var n = norm3([du[1] * dp[2] - du[2] * dp[1], du[2] * dp[0] - du[0] * dp[2], du[0] * dp[1] - du[1] * dp[0]]);
-      var rx = p[0] - center[0], ry = p[1] - center[1], rz = p[2] - center[2];
-      if (n[0] * rx + n[1] * ry + n[2] * rz < 0) n = [-n[0], -n[1], -n[2]];
-      MESH.verts.push({ p: p, n: n });
-      return MESH.verts.length - 1;
-    }
-    function addPole(p, n) {
-      MESH.verts.push({ p: p, n: n });
-      return MESH.verts.length - 1;
-    }
-    function addSurface(fn, nu, nv, center, caps) {
-      var grid = [], j, k, row;
-      for (j = 0; j < nu; j++) {
-        var u = -1 + 2 * (j + 0.5) / nu;
-        row = [];
-        for (k = 0; k < nv; k++) row.push(addParamVertex(fn, u, Math.PI * 2 * k / nv, center));
-        grid.push(row);
-      }
-      for (j = 0; j < nu - 1; j++) {
-        for (k = 0; k < nv; k++) {
-          MESH.faces.push([grid[j][k], grid[j + 1][k], grid[j + 1][(k + 1) % nv], grid[j][(k + 1) % nv]]);
-        }
-      }
-      if (caps) {
-        var pa = fn(-1, 0), na = norm3([pa[0] - center[0], pa[1] - center[1], pa[2] - center[2]]);
-        var pb = fn(1, 0), nb = norm3([pb[0] - center[0], pb[1] - center[1], pb[2] - center[2]]);
-        var ia = addPole(pa, na), ib = addPole(pb, nb);
-        for (k = 0; k < nv; k++) {
-          MESH.faces.push([ia, grid[0][(k + 1) % nv], grid[0][k]]);
-          MESH.faces.push([ib, grid[nu - 1][k], grid[nu - 1][(k + 1) % nv]]);
-        }
-      }
-    }
-    /* 左右大脑半球 */
-    for (var sg = -1; sg <= 1; sg += 2) {
-      (function (sign) {
-        addSurface(function (u, phi) { return brainVert(sign, u, phi); }, 9, 32, [sign * 0.44, CONT_Y, 0], true);
-      })(sg);
-    }
-    /* 小脑：带横纹的小椭球 */
-    for (var cs = -1; cs <= 1; cs += 2) {
-      (function (sign) {
-        addSurface(function (u, phi) {
-          var ring = Math.sqrt(Math.max(0, 1 - u * u));
-          var ridge = 1 + 0.055 * Math.sin(u * 8 + phi * 2.5);
-          return [
-            sign * 0.26 + 0.23 * u,
-            -0.49 + 0.16 * Math.sin(phi) * ring * ridge,
-            -0.57 + 0.29 * Math.cos(phi) * ring * ridge
-          ];
-        }, 5, 16, [sign * 0.26, -0.49, -0.57], true);
-      })(cs);
-    }
-    /* 脑干：向下收细的管状（两端藏在脑内，不用封口） */
-    (function () {
-      var nu = 5, nv = 8, base = MESH.verts.length, j, k;
-      for (j = 0; j < nu; j++) {
-        var t = (j + 0.5) / nu;
-        var cy0 = -0.36 - t * 0.52, cz0 = -0.22 - t * 0.22, rr = 0.105 - t * 0.035;
-        for (k = 0; k < nv; k++) {
-          var a = Math.PI * 2 * k / nv;
-          var nx0 = Math.cos(a), nz0 = Math.sin(a);
-          MESH.verts.push({
-            p: [nx0 * rr * 1.05, cy0, cz0 + nz0 * rr * 0.9],
-            n: norm3([nx0, 0.08, nz0])
-          });
-        }
-      }
-      for (j = 0; j < nu - 1; j++) {
-        for (k = 0; k < nv; k++) {
-          MESH.faces.push([
-            base + j * nv + k,
-            base + (j + 1) * nv + k,
-            base + (j + 1) * nv + (k + 1) % nv,
-            base + j * nv + (k + 1) % nv
-          ]);
-        }
-      }
-    })();
   })();
 
   /* 居中并归一化到半径约 1 */
@@ -253,10 +175,6 @@
     }
     var sc = 1 / Math.max(mX, mZ, mY * 1.06);
     for (j = 0; j < N * 3; j++) pos[j] *= sc;
-    for (j = 0; j < MESH.verts.length; j++) {
-      var mpv = MESH.verts[j].p;
-      mpv[0] = (mpv[0] - ox) * sc; mpv[1] = (mpv[1] - oy) * sc; mpv[2] = (mpv[2] - oz) * sc;
-    }
   })();
 
   /* ---------------- 连线：按 3D 距离连最近的同组邻居，沿脑表面织成线网 ---------------- */
@@ -274,27 +192,37 @@
     if (!members[nodes[i].g]) members[nodes[i].g] = [];
     members[nodes[i].g].push(i);
   }
+  var bridgeCount = 0;
   (function buildLocalLinks() {
-    var gid, arr, ii, jj, a, b, dx, dy, dz, d, best, bestD, second, secondD;
+    var K = 3;   /* 每个点连最近的 3 个同组邻居 → 沿脑表面织成线框，轮廓更清楚 */
+    var gid, arr, ii, jj, a, b, dx, dy, dz, d, t;
     for (gid in members) {
       if (!members.hasOwnProperty(gid)) continue;
       arr = members[gid];
       for (ii = 0; ii < arr.length; ii++) {
         a = arr[ii];
-        best = -1; second = -1; bestD = 1e9; secondD = 1e9;
+        var best = [], bestD = [];
+        for (t = 0; t < K; t++) { best.push(-1); bestD.push(1e9); }
         for (jj = 0; jj < arr.length; jj++) {
           if (jj === ii) continue;
           b = arr[jj];
+          /* 左右半球各自连线，不横跨纵裂（跨半球关系由 bridges 负责） */
+          if (Math.abs(pos[a * 3]) > 0.04 && Math.abs(pos[b * 3]) > 0.04 && pos[a * 3] * pos[b * 3] < 0) continue;
           dx = pos[a * 3] - pos[b * 3]; dy = pos[a * 3 + 1] - pos[b * 3 + 1]; dz = pos[a * 3 + 2] - pos[b * 3 + 2];
           d = dx * dx + dy * dy + dz * dz;
-          if (d < bestD) { secondD = bestD; second = best; bestD = d; best = b; }
-          else if (d < secondD) { secondD = d; second = b; }
+          for (t = 0; t < K; t++) {
+            if (d < bestD[t]) {
+              for (var u = K - 1; u > t; u--) { bestD[u] = bestD[u - 1]; best[u] = best[u - 1]; }
+              bestD[t] = d; best[t] = b;
+              break;
+            }
+          }
         }
-        if (best >= 0) addLink(a, best);
-        if (second >= 0) addLink(a, second);
+        for (t = 0; t < K; t++) if (best[t] >= 0) addLink(a, best[t]);
       }
     }
   })();
+  bridgeCount = links.length;   /* 前 bridgeCount 条为同组局部连线，之后为跨组 bridges */
   (DATA.bridges || []).forEach(function (pair) {
     if (!pair || pair.length < 2) return;
     addLink(byId[pair[0]], byId[pair[1]]);
@@ -310,7 +238,9 @@
   var root = document.documentElement;
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var w = 0, h = 0, dpr = 1;
-  var rotX = -0.10, rotY = -1.30;
+  var ROT_X0 = -0.15, ROT_Y0 = -1.02;
+  var rotX = ROT_X0, rotY = ROT_Y0;
+  var zoom = 1, ZOOM_MIN = 0.7, ZOOM_MAX = 2.8;
   var velX = 0, velY = 0;
   var autoW = 1, idleAt = 0;
   var dragging = false, moved = false, lastX = 0, lastY = 0, startX = 0, startY = 0;
@@ -323,7 +253,6 @@
   function poke() { dirty = true; if (!running) draw(performance.now()); }
   var CAM = 4.0;
   var hlKey = '', hlOn = null, hlEdge = null, hlGroup = null;
-  var meshProj = null, meshOrder = null;
 
   /* ---------------- 高亮表 ---------------- */
   function computeHighlight(active, groupFocus) {
@@ -378,8 +307,8 @@
     var inkA = function (a) { return 'rgba(' + ink[0] + ',' + ink[1] + ',' + ink[2] + ',' + a.toFixed(3) + ')'; };
     var accA = function (a) { return 'rgba(' + accent[0] + ',' + accent[1] + ',' + accent[2] + ',' + a.toFixed(3) + ')'; };
 
-    var cx = w * (w < 560 ? 0.5 : 0.52), cy = h * (w < 560 ? 0.42 : 0.48);
-    var R = Math.min(w * 0.35, h * 0.365);
+    var cx = w * (w < 560 ? 0.5 : 0.52), cy = h * (w < 560 ? 0.45 : 0.48);
+    var R = Math.min(w * (w < 560 ? 0.30 : 0.38), h * 0.40) * zoom;
 
     if (pointer.inside && !dragging) hover = pick(pointer.x, pointer.y);
     else if (dragging) hover = -1;
@@ -419,86 +348,6 @@
     var cxv = Math.cos(rx), sxv = Math.sin(rx);
     var i, x0, y0, z0, x1, z1, y2, z2, k;
 
-    /* 立体脑体：用平滑法线着色的不透明网格，画家算法按深度铺出 3D 体积 */
-    var mv = MESH.verts, ML = mv.length;
-    if (!meshProj || meshProj.length !== ML * 6) meshProj = new Float32Array(ML * 6);
-    for (i = 0; i < ML; i++) {
-      x0 = mv[i].p[0]; y0 = mv[i].p[1]; z0 = mv[i].p[2];
-      x1 = x0 * cyv + z0 * syv;
-      z1 = -x0 * syv + z0 * cyv;
-      y2 = y0 * cxv - z1 * sxv;
-      z2 = y0 * sxv + z1 * cxv;
-      k = R * CAM / (CAM - z2);
-      meshProj[i * 6] = cx + x1 * k;
-      meshProj[i * 6 + 1] = cy - y2 * k;
-      meshProj[i * 6 + 2] = z2;
-      var vnx = mv[i].n[0], vny = mv[i].n[1], vnz = mv[i].n[2];
-      var vnx1 = vnx * cyv + vnz * syv, vnz1 = -vnx * syv + vnz * cyv;
-      meshProj[i * 6 + 3] = vnx1;
-      meshProj[i * 6 + 4] = vny * cxv - vnz1 * sxv;
-      meshProj[i * 6 + 5] = vny * sxv + vnz1 * cxv;
-    }
-    var mf = MESH.faces, MLF = mf.length;
-    if (!meshOrder || meshOrder.length !== MLF) {
-      meshOrder = new Array(MLF);
-      for (i = 0; i < MLF; i++) meshOrder[i] = i;
-    }
-    var fdep = new Float32Array(MLF);
-    for (i = 0; i < MLF; i++) {
-      var ff = mf[i];
-      fdep[i] = (meshProj[ff[0] * 6 + 2] + meshProj[ff[1] * 6 + 2] + meshProj[ff[2] * 6 + 2]) / 3;
-    }
-    meshOrder.sort(function (p, q) { return fdep[p] - fdep[q]; });
-    /* 光照：左上前方的柔光 + 一点高光，双色阶随深浅色主题 */
-    var LX = -0.38, LY = 0.55, LZ = 0.74;
-    var HX = -0.16, HY = 0.24, HZ = 0.96;
-    var HL = Math.sqrt(HX * HX + HY * HY + HZ * HZ); HX /= HL; HY /= HL; HZ /= HL;
-    var toneA = dark ? [18, 18, 22] : [122, 122, 132];
-    var toneM = dark ? [52, 52, 60] : [190, 190, 198];
-    var toneH = dark ? [92, 92, 104] : [230, 230, 236];
-    var specCol = dark ? 0.24 : 0.12;
-    for (var qi = 0; qi < MLF; qi++) {
-      var fq = mf[meshOrder[qi]];
-      var f0 = fq[0] * 6, f1 = fq[1] * 6, f2 = fq[2] * 6;
-      var has4 = fq.length > 3;
-      var f3 = has4 ? fq[3] * 6 : f2;
-      var nnx = meshProj[f0 + 3] + meshProj[f1 + 3] + meshProj[f2 + 3] + (has4 ? meshProj[f3 + 3] : 0);
-      var nny = meshProj[f0 + 4] + meshProj[f1 + 4] + meshProj[f2 + 4] + (has4 ? meshProj[f3 + 4] : 0);
-      var nnz = meshProj[f0 + 5] + meshProj[f1 + 5] + meshProj[f2 + 5] + (has4 ? meshProj[f3 + 5] : 0);
-      var nl = Math.sqrt(nnx * nnx + nny * nny + nnz * nnz) || 1;
-      nnx /= nl; nny /= nl; nnz /= nl;
-      if (nnz < -0.06) continue;                   /* 背面剔除，只画朝向观众的半面 */
-      var diff = nnx * LX + nny * LY + nnz * LZ;
-      if (diff < 0) diff = 0;
-      var spec = nnx * HX + nny * HY + nnz * HZ;
-      spec = spec > 0 ? Math.pow(spec, 22) * specCol : 0;
-      var t = 0.16 + 0.84 * diff;
-      var r0, g0, b0;
-      if (t < 0.62) {
-        var u0 = t / 0.62;
-        r0 = toneA[0] + (toneM[0] - toneA[0]) * u0;
-        g0 = toneA[1] + (toneM[1] - toneA[1]) * u0;
-        b0 = toneA[2] + (toneM[2] - toneA[2]) * u0;
-      } else {
-        var u1 = (t - 0.62) / 0.38;
-        r0 = toneM[0] + (toneH[0] - toneM[0]) * u1;
-        g0 = toneM[1] + (toneH[1] - toneM[1]) * u1;
-        b0 = toneM[2] + (toneH[2] - toneM[2]) * u1;
-      }
-      r0 = Math.min(255, r0 + spec * 255); g0 = Math.min(255, g0 + spec * 255); b0 = Math.min(255, b0 + spec * 255);
-      var fcol = 'rgb(' + (r0 | 0) + ',' + (g0 | 0) + ',' + (b0 | 0) + ')';
-      ctx.fillStyle = fcol;
-      ctx.strokeStyle = fcol;
-      ctx.lineWidth = 0.75;
-      ctx.beginPath();
-      ctx.moveTo(meshProj[f0], meshProj[f0 + 1]);
-      ctx.lineTo(meshProj[f1], meshProj[f1 + 1]);
-      ctx.lineTo(meshProj[f2], meshProj[f2 + 1]);
-      if (has4) ctx.lineTo(meshProj[f3], meshProj[f3 + 1]);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
     for (i = 0; i < N; i++) {
       x0 = pos[i * 3]; y0 = pos[i * 3 + 1]; z0 = pos[i * 3 + 2];
       x1 = x0 * cyv + z0 * syv;
@@ -511,30 +360,38 @@
       p.y = cy - y2 * k;
       p.z = z2;
       p.k = k / R;
-      p.r = (nodes[i].hub ? 5.5 : (nodes[i].major ? 3.9 : 3.0)) * p.k;
+      p.r = (nodes[i].hub ? 5.8 : (nodes[i].major ? 4.2 : 3.2)) * p.k;
     }
 
-    /* 连线 */
+    /* 连线：先画跨组关联（淡），再画同组局部线框（较实），近处粗、远处淡 */
     ctx.lineCap = 'round';
-    for (i = 0; i < links.length; i++) {
-      var a = links[i][0], b = links[i][1];
-      var pa = proj[a], pb = proj[b];
-      var lv = hlEdge[i];
-      var tf = 0.5 + 0.5 * ((pa.z + pb.z) * 0.5 + 1) * 0.5;
-      if (lv === 2) {
-        ctx.strokeStyle = accA(0.5 * tf);
-        ctx.lineWidth = 1.15;
-      } else if (lv === 0) {
-        ctx.strokeStyle = inkA((dark ? 0.035 : 0.03) * tf);
-        ctx.lineWidth = 1;
-      } else {
-        ctx.strokeStyle = inkA((dark ? 0.2 : 0.17) * tf);
-        ctx.lineWidth = 1.05;
+    for (var pass = 0; pass < 2; pass++) {
+      for (i = 0; i < links.length; i++) {
+        var isBridge = i >= bridgeCount;
+        if ((pass === 0) !== isBridge) continue;
+        var a = links[i][0], b = links[i][1];
+        var pa = proj[a], pb = proj[b];
+        var lv = hlEdge[i];
+        var depthMid = Math.max(0, Math.min(1, ((pa.z + pb.z) * 0.5 + 1) * 0.5));
+        var tf = 0.3 + 0.7 * depthMid;
+        if (lv === 2) {
+          ctx.strokeStyle = accA(0.55 * Math.max(0.55, tf));
+          ctx.lineWidth = 1.2;
+        } else if (lv === 0) {
+          ctx.strokeStyle = inkA((dark ? 0.04 : 0.032) * tf);
+          ctx.lineWidth = 1;
+        } else if (isBridge) {
+          ctx.strokeStyle = inkA((dark ? 0.15 : 0.13) * tf);
+          ctx.lineWidth = 1;
+        } else {
+          ctx.strokeStyle = inkA((dark ? 0.34 : 0.3) * tf);
+          ctx.lineWidth = 0.7 + 0.55 * depthMid;
+        }
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
-      ctx.stroke();
     }
 
     /* 当前节点（悬停 / 选中 / 聚焦流派）的大标签先占位，避免小标签撞上 */
@@ -570,7 +427,8 @@
       var lvl = hlOn[i];
       var isHot = i === hover || (hover < 0 && hasSelected && i === selected);
       var col = isHot || (focusGroup && nd.g === focusGroup && i === hubs[focusGroup]) ? accent : ink;
-      var alpha = (0.42 + 0.5 * pp.k) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
+      var depthN = Math.max(0, Math.min(1, (pp.z + 1) * 0.5));
+      var alpha = (0.34 + 0.66 * depthN) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
       if (lvl < 0.5) alpha *= lvl < 0.3 ? (dark ? 0.62 : 0.5) : 0.8;
 
       if (isHot) {
@@ -596,6 +454,7 @@
         ctx.font = '500 11px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
         var tw2 = ctx.measureText(nd.label).width;
         var tx2 = pp.x + pp.r + 6, ty2 = pp.y;
+        if (tx2 + tw2 > w - 6) tx2 = Math.max(4, pp.x - pp.r - 6 - tw2);   /* 贴右缘时改放左侧，避免被裁 */
         if (!hitsLabel(tx2 - 2, ty2 - 8, tw2 + 4, 16)) {
           labelRects.push({ x: tx2 - 2, y: ty2 - 8, w: tw2 + 4, h: 16 });
           ctx.textBaseline = 'middle';
@@ -629,7 +488,7 @@
       if (!p) continue;
       var dx = x - p.x, dy = y - p.y;
       var d = Math.sqrt(dx * dx + dy * dy);
-      var hit = Math.max(13, p.r + 9);
+      var hit = Math.max(13 * zoom, p.r + 9);
       if (d < hit && d < bd) { bd = d; best = i; }
     }
     return best;
@@ -682,12 +541,30 @@
       poke();
     });
   }
+  function setZoom(v, noDraw) {
+    v = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, v));
+    if (Math.abs(v - zoom) < 0.0005) return;
+    zoom = v;
+    updateZoomButtons();
+    if (!noDraw) poke();
+  }
+  var zoomInBtn = document.getElementById('theoryZoomIn');
+  var zoomOutBtn = document.getElementById('theoryZoomOut');
+  function updateZoomButtons() {
+    if (zoomInBtn) zoomInBtn.disabled = zoom >= ZOOM_MAX - 0.001;
+    if (zoomOutBtn) zoomOutBtn.disabled = zoom <= ZOOM_MIN + 0.001;
+  }
+  if (zoomInBtn) zoomInBtn.addEventListener('click', function () { setZoom(zoom * 1.28); });
+  if (zoomOutBtn) zoomOutBtn.addEventListener('click', function () { setZoom(zoom / 1.28); });
   function resetView() {
     focusGroup = null; hasSelected = false; selected = 0;
+    rotX = ROT_X0; rotY = ROT_Y0; velX = velY = 0; autoW = 0; idleAt = performance.now();
+    zoom = 1; updateZoomButtons();
     showCard(0); syncLegend(); poke();
   }
   var resetBtn = document.getElementById('theoryReset');
   if (resetBtn) resetBtn.addEventListener('click', resetView);
+  updateZoomButtons();
   showCard(0);
 
   /* ---------------- 尺寸 ---------------- */
@@ -707,6 +584,13 @@
   /* ---------------- 交互 ---------------- */
   canvas.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (ptrCount() === 2) {
+      pinchStart = pinchDist(); pinchZoom = zoom;
+      dragging = false; moved = true; velX = velY = 0;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      return;
+    }
     dragging = true; moved = false;
     startX = lastX = e.clientX; startY = lastY = e.clientY;
     velX = velY = 0; autoW = 0;
@@ -718,6 +602,12 @@
     if (e.pointerType === 'mouse') e.preventDefault();
   });
   canvas.addEventListener('pointermove', function (e) {
+    if (activePointers[e.pointerId]) { activePointers[e.pointerId].x = e.clientX; activePointers[e.pointerId].y = e.clientY; }
+    if (ptrCount() >= 2 && pinchStart > 0) {
+      var pd = pinchDist();
+      if (pd > 0) setZoom(pinchZoom * pd / pinchStart);
+      return;
+    }
     var rect = canvas.getBoundingClientRect();
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
@@ -737,6 +627,8 @@
     }
   });
   function endDrag(e) {
+    if (e) delete activePointers[e.pointerId];
+    if (ptrCount() < 2) pinchStart = 0;
     if (!dragging) return;
     dragging = false;
     try { if (e && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
@@ -756,7 +648,27 @@
     poke();
   }
   canvas.addEventListener('pointerup', endDrag);
-  canvas.addEventListener('pointercancel', function (e) { dragging = false; idleAt = performance.now(); poke(); });
+  canvas.addEventListener('pointercancel', function (e) {
+    if (e) delete activePointers[e.pointerId];
+    pinchStart = 0; dragging = false; idleAt = performance.now(); poke();
+  });
+
+  /* 缩放：Ctrl/⌘ + 滚轮（触控板双指捏合会自带 ctrlKey）、双指触屏捏合、右上角 +/− 按钮 */
+  canvas.addEventListener('wheel', function (e) {
+    if (!(e.ctrlKey || e.metaKey)) return;   /* 普通滚轮留给页面滚动 */
+    e.preventDefault();
+    var f = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.03 : 0.0026));
+    setZoom(zoom * f);
+  }, { passive: false });
+  var activePointers = {}, pinchStart = 0, pinchZoom = 1;
+  function ptrCount() { var c = 0, kk; for (kk in activePointers) if (activePointers.hasOwnProperty(kk)) c++; return c; }
+  function pinchDist() {
+    var ids = [], kk;
+    for (kk in activePointers) if (activePointers.hasOwnProperty(kk)) ids.push(activePointers[kk]);
+    if (ids.length < 2) return 0;
+    var dx = ids[0].x - ids[1].x, dy = ids[0].y - ids[1].y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
   canvas.addEventListener('pointerleave', function () {
     pointer.inside = false;
     if (!dragging) { hover = -1; canvas.style.cursor = 'grab'; }
@@ -768,6 +680,8 @@
     else if (e.key === 'ArrowRight') rotY += step;
     else if (e.key === 'ArrowUp') rotX = Math.max(-1.05, rotX - step);
     else if (e.key === 'ArrowDown') rotX = Math.min(1.05, rotX + step);
+    else if (e.key === '+' || e.key === '=') { setZoom(zoom * 1.2); return; }
+    else if (e.key === '-' || e.key === '_') { setZoom(zoom / 1.2); return; }
     else return;
     e.preventDefault(); poke();
   });
