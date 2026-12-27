@@ -1487,40 +1487,14 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   .anthem__play{ transition:none; }
   .tracks__card, .tracks__backdrop, .tracks.is-closing .tracks__card, .tracks.is-closing .tracks__backdrop{ animation:none; }
   .theory__card.is-in{ animation:none; }
-  .theory__lg, .theory__reset{ transition:none; }
+  .theory__lg, .theory__tool{ transition:none; }
 }
 
 /* ---------------- 首页第二屏：理论脑图（3D 关系网络） ---------------- */
 .theory{
   position:relative;
-  padding:clamp(60px, 8vh, 92px) clamp(14px, 4vw, 48px) clamp(30px, 4.5vh, 52px);
+  padding:clamp(26px, 4vh, 46px) clamp(14px, 4vw, 48px) clamp(28px, 4.5vh, 52px);
   border-top:1px solid var(--line-soft);
-}
-.theory__head{
-  max-width:860px;
-  margin:0 auto clamp(16px, 2.6vh, 28px);
-  text-align:center;
-}
-.theory__eyebrow{
-  margin:0;
-  font-family:var(--font-display);
-  font-size:11.5px; font-weight:600;
-  letter-spacing:.34em; text-indent:.34em;
-  color:var(--fg-3);
-}
-.theory__title{
-  margin:12px 0 0;
-  font-family:var(--font-display);
-  font-size:clamp(38px, 5vw, 62px);
-  font-weight:600;
-  letter-spacing:.1em; text-indent:.1em;
-  line-height:1.08;
-}
-.theory__sub{
-  margin:12px 0 0;
-  font-size:clamp(13px, 1.1vw, 15px);
-  color:var(--fg-2);
-  letter-spacing:.08em;
 }
 .theory__stage{
   position:relative;
@@ -1623,8 +1597,11 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   font-size:13px; line-height:1.68; color:var(--fg-2);
   letter-spacing:.01em;
 }
-.theory__tools{ position:absolute; top:20px; right:20px; z-index:2; }
-.theory__reset{
+.theory__tools{
+  position:absolute; top:20px; right:20px; z-index:2;
+  display:flex; align-items:center; gap:6px;
+}
+.theory__tool{
   height:29px; padding:0 12px;
   border:1px solid var(--line-soft); border-radius:999px;
   background:rgba(255,255,255,.56);
@@ -1634,12 +1611,20 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   font-size:11.5px; letter-spacing:.02em;
   cursor:pointer;
   -webkit-tap-highlight-color:transparent;
-  transition:background-color .2s ease, color .2s ease, transform .2s var(--ease);
+  transition:background-color .2s ease, color .2s ease, transform .2s var(--ease), opacity .2s ease;
 }
-.theory__reset:hover{ color:var(--fg); background:rgba(255,255,255,.85); }
-.theory__reset:active{ transform:scale(.96); }
-[data-theme="dark"] .theory__reset{ background:rgba(28,28,30,.58); border-color:rgba(255,255,255,.1); }
-[data-theme="dark"] .theory__reset:hover{ background:rgba(46,46,50,.82); }
+.theory__tool--icon{
+  width:29px; padding:0;
+  font-size:16px; line-height:1; letter-spacing:0;
+  display:inline-flex; align-items:center; justify-content:center;
+}
+.theory__tool:hover{ color:var(--fg); background:rgba(255,255,255,.85); }
+.theory__tool:active{ transform:scale(.94); }
+.theory__tool:disabled{ opacity:.38; cursor:default; }
+.theory__tool:disabled:active{ transform:none; }
+[data-theme="dark"] .theory__tool{ background:rgba(28,28,30,.58); border-color:rgba(255,255,255,.1); }
+[data-theme="dark"] .theory__tool:hover{ background:rgba(46,46,50,.82); }
+[data-theme="dark"] .theory__tool:disabled:hover{ background:rgba(28,28,30,.58); }
 .theory__hint{
   position:absolute; right:22px; bottom:22px; z-index:2;
   margin:0;
@@ -1651,8 +1636,9 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   .theory__stage{ border-radius:30px; height:clamp(470px, 68vh, 620px); }
   .theory__legend{ top:14px; left:14px; gap:5px; max-width:calc(100% - 104px); }
   .theory__lg{ height:27px; padding:0 9px; font-size:11px; }
-  .theory__tools{ top:14px; right:14px; }
-  .theory__reset{ height:27px; padding:0 10px; font-size:11px; }
+  .theory__tools{ top:14px; right:14px; gap:5px; }
+  .theory__tool{ height:27px; padding:0 10px; font-size:11px; }
+  .theory__tool--icon{ width:27px; padding:0; font-size:15px; }
   .theory__card{ left:12px; bottom:12px; width:calc(100% - 24px); padding:13px 15px 14px; border-radius:20px; }
   .theory__name{ font-size:18px; }
   .theory__desc{ font-size:12.5px; line-height:1.62; }
