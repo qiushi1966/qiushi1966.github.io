@@ -1654,3 +1654,8 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   .theory__name{ font-size:18px; }
   .theory__desc{ font-size:12.5px; line-height:1.62; }
 }
+
+/* ---------------- 理论页：顶栏弹幕按钮换成星云转速按钮（同一位置、同一尺寸） ---------------- */
+#spinBtn{ display:none; }
+body.on-theory #spinBtn{ display:grid; }
+body.on-theory #danmakuBtn{ display:none; }
