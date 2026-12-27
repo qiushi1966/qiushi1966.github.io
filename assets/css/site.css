@@ -1493,24 +1493,25 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 /* ---------------- 首页第二屏：理论脑图（3D 关系网络） ---------------- */
 .theory{
   position:relative;
-  padding:clamp(26px, 4vh, 46px) clamp(14px, 4vw, 48px) clamp(28px, 4.5vh, 52px);
-  border-top:1px solid var(--line-soft);
+  padding:0;
+  border-top:0;
 }
 .theory__stage{
   position:relative;
-  width:min(1160px, 100%);
-  height:clamp(480px, 70vh, 700px);
-  margin:0 auto;
-  border:1px solid var(--line-soft);
-  border-radius:36px;
+  width:100%;
+  height:100vh;
+  height:100svh;
+  margin:0;
+  border:0;
+  border-radius:0;
   overflow:hidden;
-  background:radial-gradient(120% 110% at 50% 42%, #ffffff 0%, #f6f6f8 55%, #eeeef1 100%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 30px 70px -42px rgba(0,0,0,.22);
+  background:radial-gradient(120% 110% at 50% 44%, #ffffff 0%, #f6f6f8 55%, #eeeef1 100%);
+  box-shadow:none;
 }
 [data-theme="dark"] .theory__stage{
-  background:radial-gradient(120% 110% at 50% 42%, #1a1a1c 0%, #0e0e10 55%, #060607 100%);
-  border-color:rgba(255,255,255,.06);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 30px 80px -42px rgba(0,0,0,.8);
+  background:radial-gradient(120% 110% at 50% 44%, #1a1a1c 0%, #0e0e10 55%, #060607 100%);
+  border-color:transparent;
+  box-shadow:none;
 }
 #theoryCanvas{
   position:absolute; inset:0;
@@ -1523,7 +1524,7 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 }
 #theoryCanvas:focus-visible{ box-shadow:inset 0 0 0 2px rgba(0,113,227,.5); border-radius:36px; }
 .theory__legend{
-  position:absolute; top:20px; left:20px; z-index:2;
+  position:absolute; top:70px; left:28px; z-index:2;
   display:flex; flex-wrap:wrap; gap:6px;
   max-width:calc(100% - 130px);
 }
@@ -1552,9 +1553,19 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 [data-theme="dark"] .theory__lg{ background:rgba(28,28,30,.58); border-color:rgba(255,255,255,.1); }
 [data-theme="dark"] .theory__lg:hover{ background:rgba(46,46,50,.82); }
 [data-theme="dark"] .theory__lg.is-on{ background:var(--fg); color:var(--bg); }
+/* 流派专属配色：默认黑白灰，仅选中（图例聚焦）时点亮 —— 亮黄 / 暗红 / 亮红 */
+.theory__lg.is-on[data-g="marx"]{ background:#e8a600; color:#1d1d1f; border-color:transparent; }
+.theory__lg.is-on[data-g="marx"] i{ background:#1d1d1f; }
+.theory__lg.is-on[data-g="lenin"]{ background:#b02a2a; color:#fff; border-color:transparent; }
+.theory__lg.is-on[data-g="lenin"] i{ background:#fff; }
+.theory__lg.is-on[data-g="maoism"]{ background:#ee2c2c; color:#fff; border-color:transparent; }
+.theory__lg.is-on[data-g="maoism"] i{ background:#fff; }
+[data-theme="dark"] .theory__lg.is-on[data-g="marx"]{ background:#ffd60a; color:#1d1d1f; }
+[data-theme="dark"] .theory__lg.is-on[data-g="lenin"]{ background:#c63c3c; color:#fff; }
+[data-theme="dark"] .theory__lg.is-on[data-g="maoism"]{ background:#f03030; color:#fff; }
 .theory__card{
-  position:absolute; left:20px; bottom:20px; z-index:2;
-  width:min(392px, calc(100% - 40px));
+  position:absolute; left:28px; bottom:26px; z-index:2;
+  width:min(392px, calc(100% - 56px));
   padding:15px 18px 16px;
   border:1px solid rgba(255,255,255,.68);
   border-radius:22px;
@@ -1584,9 +1595,15 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   margin:0;
   font-family:var(--font-display);
   font-size:10.5px; font-weight:700; letter-spacing:.16em;
-  color:#b02222;
+  color:var(--fg-3);
 }
-[data-theme="dark"] .theory__tag{ color:#e05252; }
+[data-theme="dark"] .theory__tag{ color:var(--fg-3); }
+.theory__card[data-g="marx"] .theory__tag{ color:#a87500; }
+.theory__card[data-g="lenin"] .theory__tag{ color:#b02a2a; }
+.theory__card[data-g="maoism"] .theory__tag{ color:#d91f1f; }
+[data-theme="dark"] .theory__card[data-g="marx"] .theory__tag{ color:#ffd60a; }
+[data-theme="dark"] .theory__card[data-g="lenin"] .theory__tag{ color:#e06060; }
+[data-theme="dark"] .theory__card[data-g="maoism"] .theory__tag{ color:#ff6060; }
 .theory__name{
   margin:5px 0 0;
   font-family:var(--font-display);
@@ -1598,7 +1615,7 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
   letter-spacing:.01em;
 }
 .theory__tools{
-  position:absolute; top:20px; right:20px; z-index:2;
+  position:absolute; top:70px; right:28px; z-index:2;
   display:flex; align-items:center; gap:6px;
 }
 .theory__tool{
@@ -1625,22 +1642,15 @@ html{ scrollbar-color:rgba(0,0,0,.26) transparent; }
 [data-theme="dark"] .theory__tool{ background:rgba(28,28,30,.58); border-color:rgba(255,255,255,.1); }
 [data-theme="dark"] .theory__tool:hover{ background:rgba(46,46,50,.82); }
 [data-theme="dark"] .theory__tool:disabled:hover{ background:rgba(28,28,30,.58); }
-.theory__hint{
-  position:absolute; right:22px; bottom:22px; z-index:2;
-  margin:0;
-  font-size:11.5px; color:var(--fg-3); letter-spacing:.04em;
-  pointer-events:none;
-}
 @media (max-width:720px){
-  .theory{ padding-left:12px; padding-right:12px; }
-  .theory__stage{ border-radius:30px; height:clamp(470px, 68vh, 620px); }
-  .theory__legend{ top:14px; left:14px; gap:5px; max-width:calc(100% - 104px); }
+  .theory{ padding:0; }
+  .theory__stage{ border-radius:0; height:100vh; height:100svh; }
+  .theory__legend{ top:66px; left:12px; gap:5px; max-width:calc(100% - 110px); }
   .theory__lg{ height:27px; padding:0 9px; font-size:11px; }
-  .theory__tools{ top:14px; right:14px; gap:5px; }
+  .theory__tools{ top:66px; right:12px; gap:5px; }
   .theory__tool{ height:27px; padding:0 10px; font-size:11px; }
   .theory__tool--icon{ width:27px; padding:0; font-size:15px; }
-  .theory__card{ left:12px; bottom:12px; width:calc(100% - 24px); padding:13px 15px 14px; border-radius:20px; }
+  .theory__card{ left:12px; bottom:14px; width:calc(100% - 24px); padding:13px 15px 14px; border-radius:20px; }
   .theory__name{ font-size:18px; }
   .theory__desc{ font-size:12.5px; line-height:1.62; }
-  .theory__hint{ display:none; }
 }
