@@ -1,8 +1,8 @@
 /* =========================================================
    《国际歌》前「理论脑图」：纯点线的 Canvas 3D 关系网络
    ---------------------------------------------------------
-   · 词条（马克思主义 / 列宁主义 / 毛泽东主义）在 3D 空间里排布成脑形两半球
-     （点 + 连线构成，无填充底壳），自动缓慢旋转，可拖动旋转（带惯性）、
+   · 词条（马克思主义 / 列宁主义 / 毛泽东主义）在 3D 空间里织成一张同心圆大网：
+     马克思主义在圆心向外辐射，四个同心圈层层展开；自动缓慢旋转，可拖动旋转（带惯性）、
      滚轮 / 双指捏合 / 按钮缩放；
    · 默认黑白灰；悬停 / 长按（或轻点）选中后对应流派点亮颜色，左下角玻璃卡片显示释义；
    · 流派图例可聚焦某一流派；滚出视野自动暂停 rAF，省电省内存；
@@ -53,145 +53,98 @@
     maoism: { light: [238, 44, 44],  dark: [255, 66, 66] }     /* 亮红 */
   };
 
-  /* ---------------- 3D 脑形布局：左右大脑半球 + 小脑 + 脑干 ----------------
-     节点贴在带脑回褶皱的脑表面：左右半球沿纵裂分开，后下方是小脑，底部中线是脑干；
-     分组合并落在固定脑区：左半球 = 马克思主义（额顶）+ 毛泽东主义（枕颞），
-     右半球 = 列宁主义（额顶）+ 毛泽东思想（枕颞），毛泽东思想还延伸到小脑与脑干。 */
-  /* 大脑半球：用一条经典侧视脑轮廓（额叶 → 顶叶 → 枕叶 → 颞叶 → 底面）做广义椭球，
-     节点均匀铺在左右两半球的表面。轮廓每 20° 一个半径，余弦插值。 */
-  var CONT_Y = 0.08;
-  var CONT_R = [0.84, 0.816, 0.777, 0.700, 0.646, 0.633, 0.681, 0.715, 0.784,
-                0.806, 0.806, 0.740, 0.605, 0.530, 0.544, 0.608, 0.680, 0.784];
-  function contourR(rad) {
-    var t = ((rad * 180 / Math.PI) % 360 + 360) % 360 / 20;
-    var i0 = Math.floor(t) % 18, i1 = (i0 + 1) % 18, f = t - Math.floor(t);
-    f = (1 - Math.cos(f * Math.PI)) / 2;
-    return CONT_R[i0] * (1 - f) + CONT_R[i1] * f;
-  }
-  /* 半球表面一点：u 为内外侧面坐标（-1 外 ~ +1 内），phi 为绕侧面的轮廓角（0 = 前额） */
-  function brainVert(sign, u, phi) {
-    var ring = Math.sqrt(Math.max(0, 1 - u * u));
-    var r = contourR(phi);
-    /* 脑回：沿轮廓和侧面的小幅褶皱 */
-    r *= 1 + 0.032 * (Math.sin(phi * 6.0 + u * 2.6 + sign) * 0.55 + Math.sin(phi * 10.0 - u * 3.4 + sign * 0.7) * 0.45);
-    var x = sign * 0.44 + 0.40 * u;
-    /* 纵裂两侧压平，两半球间留 0.10 的缝 */
-    if (sign < 0) { if (x > -0.052) x = -0.052 - Math.abs(u) * 0.012; }
-    else { if (x < 0.052) x = 0.052 + Math.abs(u) * 0.012; }
-    return [x, CONT_Y + Math.sin(phi) * r * ring, Math.cos(phi) * r * ring];
-  }
-  /* 结构化铺点：内→外分成 nU 条带，每条带沿脑轮廓等角分布（相邻带错开半格），
-     近邻连线自然形成沿脑回轮廓的线框，侧视时能清楚看出大脑形状 */
-  function hemispherePoints(sign, total) {
-    var pts = [], ux, phi;
-    var nU = total >= 40 ? 5 : (total >= 24 ? 4 : 3);
-    var base = Math.floor(total / nU), rem = total % nU;
-    var offset = sign > 0 ? Math.PI * 0.5 : 0;
-    for (var j = 0; j < nU; j++) {
-      var cnt = base + (j < rem ? 1 : 0);
-      ux = -1 + 2 * (j + 0.5) / nU;
-      for (var m = 0; m < cnt; m++) {
-        phi = offset + Math.PI * 2 * (m + (j % 2 ? 0.5 : 0)) / cnt;
-        pts.push(brainVert(sign, ux, phi));
-      }
-    }
-    return pts;
-  }
-  function cerebellumPoint(sign, k, m) {
-    var uy = 1 - 2 * (k + 0.5) / m;
-    var rad = Math.sqrt(Math.max(0, 1 - uy * uy));
-    var th = k * 2.399963229728653 + (sign > 0 ? 0.9 : 2.1);
-    var ux = Math.cos(th) * rad, uz = Math.sin(th) * rad;
-    var ridge = 1 + 0.04 * Math.sin(uy * 26);   /* 小脑横纹 */
-    return [
-      sign * 0.26 + 0.23 * ux * ridge,
-      -0.49 + 0.16 * uy * ridge,
-      -0.57 + 0.29 * uz * ridge
-    ];
-  }
-
+  /* ---------------- 3D 网形布局：马克思主义居中，向四周辐射成一张巨大的网 ----------------
+     中心是「马克思主义」主节点；其余马克思主义词条铺在内圈球壳，列宁主义与毛泽东主义词条
+     铺在外圈球壳并分居两片，全部用斐波那契球面分布 + 半径起伏形成立体网状；连线取
+     中心辐射线 + 全网 3D 最近邻 + 跨组 bridges。 */
   var byGroup = { marx: [], lenin: [], maoism: [] };
   for (i = 0; i < N; i++) if (byGroup[nodes[i].g]) byGroup[nodes[i].g].push(i);
 
+  var CENTER_ID = byId['marxism'];
+  if (CENTER_ID === undefined) CENTER_ID = byGroup.marx[0];
+  var centerIdx = CENTER_ID;
+
   var pos = new Float64Array(N * 3);
-  (function place() {
-    var k, pts, gIndices;
-    /* 小脑 8 个、脑干 4 个，均从毛泽东主义组取；剩余节点左右半球各半 */
-    var CEREB = 8, STEM = 4;
-    var tail = CEREB + STEM;
-    var bodyTotal = Math.max(0, N - tail);
-    var targetLeft = Math.round(bodyTotal / 2);
-    var leftTake = Math.max(0, Math.min(byGroup.maoism.length, targetLeft - byGroup.marx.length));
-    var maoRest = byGroup.maoism.slice(leftTake);
-    var maoBody = Math.max(0, maoRest.length - tail);
-
-    /* 左半球：马克思主义（前上）+ 毛泽东主义一部分（后下） */
-    var leftIdx = byGroup.marx.concat(byGroup.maoism.slice(0, leftTake));
-    pts = hemispherePoints(-1, leftIdx.length);
-    pts.sort(function (p, q) { return q[2] - p[2]; });
-    for (k = 0; k < leftIdx.length; k++) {
-      pos[leftIdx[k] * 3] = pts[k][0];
-      pos[leftIdx[k] * 3 + 1] = pts[k][1];
-      pos[leftIdx[k] * 3 + 2] = pts[k][2];
+  /* 同心圆网：中心 → 第 1 圈 → 第 2 圈 → 第 3 圈 → 第 4 圈（10 / 21 / 30 / 45 个点）。
+     第 1、2 圈是其余马克思主义词条；第 3、4 圈是列宁主义（左上扇区）与毛泽东主义。
+     整张网躺在 XZ 平面并带轻微起伏，配合倾斜视角呈现可旋转的立体大网。 */
+  var RING_COUNTS = [10, 21, 30, 45];
+  var RING_RADII = [0.245, 0.485, 0.74, 1.02];
+  var ringNodes = [];   /* 每圈节点按角度从 0 到 2π 排序 */
+  (function placeWeb() {
+    var ri, k, cnt, r, th, x, y, z, id, off;
+    var marxInner = byGroup.marx.filter(function (id0) { return id0 !== CENTER_ID; });
+    /* 第 3、4 圈里列宁主义占的扇区（偏左上） */
+    var LENIN_QUOTA = [0, 0, 10, 16];
+    var SECTOR_C = Math.PI * 0.98;   /* 扇区中心角（约左上） */
+    var mIdx = 0, lIdx = 0, miIdx = 0;
+    for (ri = 0; ri < 4; ri++) {
+      cnt = RING_COUNTS[ri];
+      off = ri === 0 ? 0.25 : 0;
+      var arr = [];
+      for (k = 0; k < cnt; k++) arr.push({ th: off + Math.PI * 2 * k / cnt });
+      /* 第 3、4 圈按离扇区中心的角距选出列宁主义名额，其余是毛泽东主义 */
+      var leninSet = {};
+      if (LENIN_QUOTA[ri] > 0) {
+        var byNear = arr.map(function (o, idx) {
+          var dth = Math.atan2(Math.sin(o.th - SECTOR_C), Math.cos(o.th - SECTOR_C));
+          return { idx: idx, d: Math.abs(dth) };
+        }).sort(function (p, q) { return p.d - q.d; });
+        for (k = 0; k < LENIN_QUOTA[ri] && k < byNear.length; k++) leninSet[byNear[k].idx] = 1;
+      }
+      var ids = [];
+      for (k = 0; k < cnt; k++) {
+        if (ri < 2) id = marxInner[mIdx++];
+        else if (leninSet[k]) id = byGroup.lenin[lIdx++];
+        else id = byGroup.maoism[miIdx++];
+        if (id === undefined) id = CENTER_ID;
+        th = arr[k].th;
+        r = RING_RADII[ri] + 0.012 * Math.sin(th * 5 + ri * 1.7);
+        x = Math.cos(th) * r;
+        z = Math.sin(th) * r;
+        /* 立体起伏：波状高低 + 相邻圈上下错开 */
+        y = 0.06 * Math.sin(th * 3 + ri * 0.9) * r + (ri % 2 ? 0.03 : -0.02) + 0.025 * Math.cos(th * 2 - ri * 0.8);
+        pos[id * 3] = x; pos[id * 3 + 1] = y; pos[id * 3 + 2] = z;
+        ids.push({ id: id, th: th });
+      }
+      ringNodes.push(ids);
     }
-
-    /* 右半球：列宁主义（前上）+ 毛泽东主义主体（后下） */
-    var rightIdx = byGroup.lenin.concat(maoRest.slice(0, maoBody));
-    pts = hemispherePoints(1, rightIdx.length);
-    pts.sort(function (p, q) { return q[2] - p[2]; });
-    for (k = 0; k < rightIdx.length; k++) {
-      pos[rightIdx[k] * 3] = pts[k][0];
-      pos[rightIdx[k] * 3 + 1] = pts[k][1];
-      pos[rightIdx[k] * 3 + 2] = pts[k][2];
-    }
-
-    /* 小脑 4+4、脑干 4 */
-    var rest = maoRest.slice(maoBody);
-    for (k = 0; k < CEREB && k < rest.length; k++) {
-      var cp = cerebellumPoint(k % 2 ? 1 : -1, Math.floor(k / 2), CEREB / 2);
-      pos[rest[k] * 3] = cp[0]; pos[rest[k] * 3 + 1] = cp[1]; pos[rest[k] * 3 + 2] = cp[2];
-    }
-    var stems = [[0.0, -0.52, -0.26], [0.0, -0.61, -0.29], [0.0, -0.70, -0.33], [0.0, -0.78, -0.37]];
-    for (k = 0; k < STEM && CEREB + k < rest.length; k++) {
-      var st = stems[k];
-      pos[rest[CEREB + k] * 3] = st[0]; pos[rest[CEREB + k] * 3 + 1] = st[1]; pos[rest[CEREB + k] * 3 + 2] = st[2];
+    /* 兜底：若某组节点多出来没放上，围到最外圈 */
+    var placed = {};
+    ringNodes.forEach(function (ring) { ring.forEach(function (o) { placed[o.id] = 1; }); });
+    placed[CENTER_ID] = 1;
+    for (k = 0; k < N; k++) {
+      if (placed[k]) continue;
+      th = Math.PI * 2 * k / N;
+      pos[k * 3] = Math.cos(th) * 1.02; pos[k * 3 + 1] = 0; pos[k * 3 + 2] = Math.sin(th) * 1.02;
     }
   })();
 
-  /* 居中并归一化到半径约 1 */
+  /* 归一化：最大轴向范围拉到 1 */
   (function normalize() {
-    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9, j;
+    var mx = 0.001, my = 0.001, mz = 0.001, j, ax;
     for (j = 0; j < N; j++) {
-      if (pos[j * 3] < minX) minX = pos[j * 3]; if (pos[j * 3] > maxX) maxX = pos[j * 3];
-      if (pos[j * 3 + 1] < minY) minY = pos[j * 3 + 1]; if (pos[j * 3 + 1] > maxY) maxY = pos[j * 3 + 1];
-      if (pos[j * 3 + 2] < minZ) minZ = pos[j * 3 + 2]; if (pos[j * 3 + 2] > maxZ) maxZ = pos[j * 3 + 2];
+      ax = Math.abs(pos[j * 3]); if (ax > mx) mx = ax;
+      ax = Math.abs(pos[j * 3 + 1]); if (ax > my) my = ax;
+      ax = Math.abs(pos[j * 3 + 2]); if (ax > mz) mz = ax;
     }
-    var ox = (minX + maxX) / 2, oy = (minY + maxY) / 2, oz = (minZ + maxZ) / 2;
-    var maxR = 0.001, d;
-    for (j = 0; j < N; j++) {
-      pos[j * 3] -= ox; pos[j * 3 + 1] -= oy; pos[j * 3 + 2] -= oz;
-      d = Math.sqrt(pos[j * 3] * pos[j * 3] + pos[j * 3 + 1] * pos[j * 3 + 1] + pos[j * 3 + 2] * pos[j * 3 + 2]);
-      if (d > maxR) maxR = d;
-    }
-    /* 按各轴最大范围归一化（而不是最远点半径），脑形能铺满画布 */
-    var mX = 0.001, mY = 0.001, mZ = 0.001, ax;
-    for (j = 0; j < N; j++) {
-      ax = Math.abs(pos[j * 3]); if (ax > mX) mX = ax;
-      ax = Math.abs(pos[j * 3 + 1]); if (ax > mY) mY = ax;
-      ax = Math.abs(pos[j * 3 + 2]); if (ax > mZ) mZ = ax;
-    }
-    var sc = 1 / Math.max(mX, mZ, mY * 1.06);
+    var sc = 1 / Math.max(mx, my, mz);
     for (j = 0; j < N * 3; j++) pos[j] *= sc;
   })();
 
-  /* ---------------- 连线：按 3D 距离连最近的同组邻居，沿脑表面织成线网 ---------------- */
-  var links = [], linkSeen = {};
-  function addLink(a, b) {
+  /* ---------------- 连线：同心圈网线 + 中心辐射 + 跨组语义关联 ---------------- */
+  var links = [], linkSeen = {}, linkSame = [], linkBridge = [];
+  function addLink(a, b, isBridge) {
     if (a === b || a < 0 || b < 0 || a >= N || b >= N) return;
     var key = a < b ? a + '-' + b : b + '-' + a;
-    if (linkSeen[key]) return;
-    linkSeen[key] = 1;
+    if (linkSeen[key]) {
+      if (!isBridge) linkBridge[linkSeen[key] - 1] = false;   /* 同一条线既是网线又有语义关联 → 按网线画 */
+      return;
+    }
+    linkSeen[key] = links.length + 1;
     links.push([a, b]);
+    linkSame.push(nodes[a].g === nodes[b].g);
+    linkBridge.push(!!isBridge);
   }
   var hubs = {}, members = {};
   for (i = 0; i < N; i++) {
@@ -199,41 +152,36 @@
     if (!members[nodes[i].g]) members[nodes[i].g] = [];
     members[nodes[i].g].push(i);
   }
-  var bridgeCount = 0;
-  (function buildLocalLinks() {
-    var K = 3;   /* 每个点连最近的 3 个同组邻居 → 沿脑表面织成线框，轮廓更清楚 */
-    var gid, arr, ii, jj, a, b, dx, dy, dz, d, t;
-    for (gid in members) {
-      if (!members.hasOwnProperty(gid)) continue;
-      arr = members[gid];
-      for (ii = 0; ii < arr.length; ii++) {
-        a = arr[ii];
-        var best = [], bestD = [];
-        for (t = 0; t < K; t++) { best.push(-1); bestD.push(1e9); }
-        for (jj = 0; jj < arr.length; jj++) {
-          if (jj === ii) continue;
-          b = arr[jj];
-          /* 左右半球各自连线，不横跨纵裂（跨半球关系由 bridges 负责） */
-          if (Math.abs(pos[a * 3]) > 0.04 && Math.abs(pos[b * 3]) > 0.04 && pos[a * 3] * pos[b * 3] < 0) continue;
-          dx = pos[a * 3] - pos[b * 3]; dy = pos[a * 3 + 1] - pos[b * 3 + 1]; dz = pos[a * 3 + 2] - pos[b * 3 + 2];
-          d = dx * dx + dy * dy + dz * dz;
-          for (t = 0; t < K; t++) {
-            if (d < bestD[t]) {
-              for (var u = K - 1; u > t; u--) { bestD[u] = bestD[u - 1]; best[u] = best[u - 1]; }
-              bestD[t] = d; best[t] = b;
-              break;
-            }
-          }
-        }
-        for (t = 0; t < K; t++) if (best[t] >= 0) addLink(a, best[t]);
+
+  /* 1) 中心马克思主义 → 第 1 圈每个点（辐射线） */
+  for (i = 0; i < ringNodes[0].length; i++) addLink(CENTER_ID, ringNodes[0][i].id, false);
+  /* 2) 每一圈首尾相连成环 */
+  for (var ri2 = 0; ri2 < ringNodes.length; ri2++) {
+    var rn = ringNodes[ri2], rl = rn.length;
+    for (i = 0; i < rl; i++) addLink(rn[i].id, rn[(i + 1) % rl].id, false);
+  }
+  /* 3) 相邻圈之间的辐射线：外圈每个点连内圈离它最近的点 */
+  for (var rj = 1; rj < ringNodes.length; rj++) {
+    var outerRing = ringNodes[rj], innerRing = ringNodes[rj - 1];
+    for (i = 0; i < outerRing.length; i++) {
+      var oNode = outerRing[i], bestJ = -1, bestD = 1e9, bj, d;
+      for (bj = 0; bj < innerRing.length; bj++) {
+        var iNode = innerRing[bj];
+        var dx0 = pos[oNode.id * 3] - pos[iNode.id * 3];
+        var dy0 = pos[oNode.id * 3 + 1] - pos[iNode.id * 3 + 1];
+        var dz0 = pos[oNode.id * 3 + 2] - pos[iNode.id * 3 + 2];
+        d = dx0 * dx0 + dy0 * dy0 + dz0 * dz0;
+        if (d < bestD) { bestD = d; bestJ = bj; }
       }
+      if (bestJ >= 0) addLink(oNode.id, innerRing[bestJ].id, false);
     }
-  })();
-  bridgeCount = links.length;   /* 前 bridgeCount 条为同组局部连线，之后为跨组 bridges */
+  }
+  /* 4) 跨组语义关联（bridges）：默认画得很淡，选中 / 聚焦时才凸显 */
   (DATA.bridges || []).forEach(function (pair) {
     if (!pair || pair.length < 2) return;
-    addLink(byId[pair[0]], byId[pair[1]]);
+    addLink(byId[pair[0]], byId[pair[1]], true);
   });
+  var innerIdx = ringNodes[0].map(function (o) { return o.id; });
   var adj = [];
   for (i = 0; i < N; i++) adj.push([]);
   links.forEach(function (l, li) {
@@ -245,9 +193,10 @@
   var root = document.documentElement;
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var w = 0, h = 0, dpr = 1;
-  var ROT_X0 = -0.15, ROT_Y0 = -1.02;
+  var narrow = window.innerWidth < 560;
+  var ROT_X0 = narrow ? -1.02 : -0.62, ROT_Y0 = 0.0;
   var rotX = ROT_X0, rotY = ROT_Y0;
-  var ZOOM0 = 1.25;
+  var ZOOM0 = 1.03;
   var zoom = ZOOM0, ZOOM_MIN = 0.7, ZOOM_MAX = 3.2;
   var velX = 0, velY = 0;
   var autoW = 1, idleAt = 0;
@@ -321,8 +270,8 @@
     var gCol = function (g) { var c = GROUP_RGB[g] || GROUP_RGB.marx; return dark ? c.dark : c.light; };
     var rgba = function (c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a.toFixed(3) + ')'; };
 
-    var cx = w * (w < 560 ? 0.5 : 0.575), cy = h * (w < 560 ? 0.48 : 0.64);
-    var R = Math.min(w * (w < 560 ? 0.34 : 0.36), h * (w < 560 ? 0.34 : 0.365)) * zoom;
+    var cx = w * 0.5, cy = h * (w < 560 ? 0.47 : 0.59);
+    var R = Math.min(w * 0.45, h * (w < 560 ? 0.46 : 0.72)) * zoom;
 
     if (pointer.inside && !dragging) hover = pick(pointer.x, pointer.y);
     else if (dragging) hover = -1;
@@ -379,14 +328,14 @@
       p.y = cy - y2 * k;
       p.z = z2;
       p.k = k / R;
-      p.r = (nodes[i].hub ? 5.8 : (nodes[i].major ? 4.2 : 3.2)) * p.k;
+      p.r = (i === centerIdx ? 8.2 : (nodes[i].hub ? 5.6 : (nodes[i].major ? 4.0 : 3.0))) * p.k;
     }
 
     /* 连线：先画跨组关联（中性淡灰），再画同组局部线框（用所属流派颜色），近处粗、远处淡 */
     ctx.lineCap = 'round';
     for (var pass = 0; pass < 2; pass++) {
       for (i = 0; i < links.length; i++) {
-        var isBridge = i >= bridgeCount;
+        var isBridge = linkBridge[i];
         if ((pass === 0) !== isBridge) continue;
         var a = links[i][0], b = links[i][1];
         var pa = proj[a], pb = proj[b];
@@ -401,14 +350,14 @@
           ctx.strokeStyle = inkA((dark ? 0.035 : 0.028) * tf);
           ctx.lineWidth = 1;
         } else if (isBridge) {
-          ctx.strokeStyle = inkA((dark ? 0.15 : 0.13) * tf);
+          ctx.strokeStyle = inkA((dark ? 0.085 : 0.07) * tf);
           ctx.lineWidth = 1;
-        } else if (colorMode && nodes[a].g === activeG) {
-          ctx.strokeStyle = rgba(activeCol, (dark ? 0.55 : 0.5) * tf);
-          ctx.lineWidth = 0.8 + 0.6 * depthMid;
+        } else if (colorMode && linkSame[i] && nodes[a].g === activeG) {
+          ctx.strokeStyle = rgba(activeCol, (dark ? 0.58 : 0.52) * tf);
+          ctx.lineWidth = 0.85 + 0.65 * depthMid;
         } else {
-          ctx.strokeStyle = inkA((dark ? 0.34 : 0.3) * tf);
-          ctx.lineWidth = 0.7 + 0.55 * depthMid;
+          ctx.strokeStyle = inkA((dark ? 0.32 : 0.27) * tf);
+          ctx.lineWidth = 0.75 + 0.6 * depthMid;
         }
         ctx.beginPath();
         ctx.moveTo(pa.x, pa.y);
@@ -473,6 +422,14 @@
       if (!dark && tinted && nd.g === 'marx') {
         ctx.strokeStyle = 'rgba(120,80,0,.32)';
         ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
+      /* 中心的马克思主义节点：外圈细环，像网的圆心 */
+      if (i === centerIdx) {
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, pp.r + 5.5, 0, Math.PI * 2);
+        ctx.strokeStyle = tinted ? rgba(col, 0.55) : inkA(0.3);
+        ctx.lineWidth = 1.1;
         ctx.stroke();
       }
 
