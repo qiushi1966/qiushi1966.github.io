@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=2">
 <link rel="icon" type="image/png" sizes="256x256" href="assets/img/favicon-256.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/img/apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="assets/css/site.css?v=20261226a">
+<link rel="stylesheet" href="assets/css/site.css?v=20261227a">
 <script>
 /* 先定主题，避免闪白 */
 (function () {
@@ -48,7 +48,7 @@
 
 <main id="app">
 
-  <!-- ================= 首页第一屏：五位导师版画 + 五个姓名；向下滑动是《国际歌》歌词 ================= -->
+  <!-- ================= 首页第一屏：五位导师版画 + 五个姓名；向下是理论脑图，再往下是《国际歌》歌词 ================= -->
   <section class="view" id="view-home">
     <div class="home-hero" id="homeHero">
       <div class="danmaku" id="danmaku" aria-hidden="true"></div>
@@ -62,7 +62,29 @@
       </div>
     </div>
 
-    <!-- ============ 第二屏：《国际歌》全词（六段 + 副歌） ============ -->
+    <!-- ============ 第二屏：理论脑图（3D 关系网络 · 马克思主义 / 列宁主义 / 毛泽东思想 / 毛泽东主义） ============ -->
+    <section class="theory" id="theory" aria-labelledby="theoryTitle">
+      <header class="theory__head">
+        <p class="theory__eyebrow">THOUGHT · MEMORY NETWORK</p>
+        <h2 class="theory__title" id="theoryTitle">理论脑图</h2>
+        <p class="theory__sub">马克思主义 · 列宁主义 · 毛泽东思想 · 毛泽东主义</p>
+      </header>
+      <div class="theory__stage" id="theoryStage">
+        <div class="theory__legend" id="theoryLegend" role="group" aria-label="按流派聚焦"></div>
+        <canvas id="theoryCanvas" tabindex="0" role="img" aria-label="三维理论关系网络：马克思主义、列宁主义、毛泽东思想、毛泽东主义词条之间互相连线；拖动或方向键旋转，点击节点查看释义"></canvas>
+        <aside class="theory__card" id="theoryCard" aria-live="polite">
+          <p class="theory__tag" id="theoryTag">马克思主义</p>
+          <h3 class="theory__name" id="theoryName">马克思主义</h3>
+          <p class="theory__desc" id="theoryDesc"></p>
+        </aside>
+        <div class="theory__tools">
+          <button class="theory__reset" id="theoryReset" type="button">重置视角</button>
+        </div>
+        <p class="theory__hint">拖动旋转 · 点击节点看释义 · 悬停高亮关联</p>
+      </div>
+    </section>
+
+    <!-- ============ 第三屏：《国际歌》全词（六段 + 副歌） ============ -->
     <section class="anthem" id="anthem" aria-labelledby="anthemTitle">
       <header class="anthem__head">
         <p class="anthem__eyebrow">L’INTERNATIONALE</p>
@@ -392,8 +414,10 @@
 <audio id="anthemAudio" preload="none"></audio>
 
 <script src="assets/js/books.js"></script>
-<script src="assets/js/tracks.js?v=20261226a"></script>
+<script src="assets/js/tracks.js?v=20261227a"></script>
 <script src="assets/js/full/index.js"></script>
-<script src="assets/js/app.js?v=20261226a"></script>
+<script src="assets/js/theory-data.js?v=20261227a"></script>
+<script src="assets/js/theory.js?v=20261227a"></script>
+<script src="assets/js/app.js?v=20261227a"></script>
 </body>
 </html>
