@@ -1,9 +1,13 @@
 /* =========================================================
    《国际歌》前「理论脑图」：纯点线的 Canvas 3D 关系网络
    ---------------------------------------------------------
-   · 词条（马克思主义 / 列宁主义 / 毛泽东主义）在 3D 空间里织成一张同心圆大网：
-     马克思主义在圆心向外辐射，四个同心圈层层展开；自动缓慢旋转，可拖动旋转（带惯性）、
-     滚轮 / 双指捏合 / 按钮缩放；
+   · 词条（马克思主义 / 列宁主义 / 毛泽东主义）在 3D 空间里织成一团悬浮的「记忆星云」：
+     马克思主义核心居中，其余马克思主义词条聚成核球，列宁主义是一团偏左上的星团，
+     毛泽东主义铺满外层球壳；节点在球体空间内随机分布，配合强透视（近大远小）、
+     景深雾化、直线与曲线混搭的连线、节点柔光与漂浮微尘，旋转时有真实的立体纵深；
+     自动缓慢旋转（可拖动带惯性、滚轮 / 双指捏合 / 按钮缩放）；选中某个词条或
+     聚焦流派后星云停下方便查看，取消后恢复自转；默认放大铺满屏幕；
+     到这一屏时顶栏弹幕按钮会变成「星云转速」按钮（点击弹出 0×–8× 转速滑杆）；
    · 默认黑白灰；悬停 / 长按（或轻点）选中后对应流派点亮颜色，左下角玻璃卡片显示释义；
    · 流派图例可聚焦某一流派；滚出视野自动暂停 rAF，省电省内存；
    · 纯 2D Canvas 自写 3D 投影，无任何第三方库。
@@ -53,10 +57,12 @@
     maoism: { light: [238, 44, 44],  dark: [255, 66, 66] }     /* 亮红 */
   };
 
-  /* ---------------- 3D 网形布局：马克思主义居中，向四周辐射成一张巨大的网 ----------------
-     中心是「马克思主义」主节点；其余马克思主义词条铺在内圈球壳，列宁主义与毛泽东主义词条
-     铺在外圈球壳并分居两片，全部用斐波那契球面分布 + 半径起伏形成立体网状；连线取
-     中心辐射线 + 全网 3D 最近邻 + 跨组 bridges。 */
+  /* ---------------- 3D 记忆星云布局 ----------------
+     不是一张摊平的网，而是一团悬浮在 3D 空间里的记忆星云：
+     · 中心是「马克思主义」核心；其余马克思主义词条聚在核球的内部球层；
+     · 列宁主义聚成偏左上的一团星团；毛泽东主义铺满外层球壳；
+     · 每个节点的方向与半径都由确定性伪随机生成（每次打开长得一样），
+       配合强透视、景深雾化和丝状曲线连线，旋转时有真实的立体纵深。 */
   var byGroup = { marx: [], lenin: [], maoism: [] };
   for (i = 0; i < N; i++) if (byGroup[nodes[i].g]) byGroup[nodes[i].g].push(i);
 
@@ -64,15 +70,7 @@
   if (CENTER_ID === undefined) CENTER_ID = byGroup.marx[0];
   var centerIdx = CENTER_ID;
 
-  var pos = new Float64Array(N * 3);
-  /* 同心圆网：中心 → 第 1 ~ 4 圈（10 / 21 / 30 / 45 个点）。
-     第 1、2 圈是其余马克思主义词条；第 3、4 圈是列宁主义（左上扇区）与毛泽东主义。
-     但每一圈都不是标准圆：角度、半径、圆心、高度都带有机抖动，像自然生长的网。 */
-  var RING_COUNTS = [10, 21, 30, 45];
-  var RING_RADII = [0.245, 0.485, 0.74, 1.02];
-  var ringNodes = [];   /* 每圈节点按角度从 0 到 2π 排序 */
-
-  /* 确定性伪随机（Mulberry32）：每次打开形状一致，但看起来像自然生长，而不是规整同心圆 */
+  /* 确定性伪随机（Mulberry32）：每次打开形状一致 */
   function seededRand(seed) {
     var s = seed >>> 0;
     return function () {
@@ -84,92 +82,93 @@
     };
   }
 
-  (function placeWeb() {
+  var pos = new Float64Array(N * 3);
+  /* 列宁主义星团的方向轴（初始视角下偏左上） */
+  var AX = -0.52, AY = 0.62, AZ = -0.59;
+  (function placeCloud() {
+    var al = Math.sqrt(AX * AX + AY * AY + AZ * AZ);
+    AX /= al; AY /= al; AZ /= al;
     var rand = seededRand(0x19660712);
-    var ri, k, cnt, r, th, x, y, z, id, step, phase, jit, ox, oz;
+    function randDir() {              /* 球面上均匀随机的方向 */
+      var z = rand() * 2 - 1;
+      var a = rand() * Math.PI * 2;
+      var rr = Math.sqrt(Math.max(0, 1 - z * z));
+      return [Math.cos(a) * rr, z, Math.sin(a) * rr];
+    }
+    function put(id, d, r) {
+      pos[id * 3] = d[0] * r; pos[id * 3 + 1] = d[1] * r; pos[id * 3 + 2] = d[2] * r;
+    }
+    function dotA(d) { return d[0] * AX + d[1] * AY + d[2] * AZ; }
+    var k, d, r;
+    pos[CENTER_ID * 3] = 0; pos[CENTER_ID * 3 + 1] = 0; pos[CENTER_ID * 3 + 2] = 0;
+
+    /* 1) 核内：其余马克思主义词条，半径 0.24 ~ 0.52 的核球 */
     var marxInner = byGroup.marx.filter(function (id0) { return id0 !== CENTER_ID; });
-    /* 第 3、4 圈里列宁主义占的扇区（偏左上） */
-    var LENIN_QUOTA = [0, 0, 10, 16];
-    var SECTOR_C = Math.PI * 0.98;   /* 扇区中心角（约左上） */
-    var mIdx = 0, lIdx = 0, miIdx = 0;
-    for (ri = 0; ri < 4; ri++) {
-      cnt = RING_COUNTS[ri];
-      step = Math.PI * 2 / cnt;
-      phase = 0.25 + rand() * Math.PI * 2;
-      /* 每圈圆心略微偏移：不再严格同心 */
-      ox = ri === 0 ? 0 : (rand() - 0.5) * 0.085 * ri;
-      oz = ri === 0 ? 0 : (rand() - 0.5) * 0.085 * ri;
-      var arr = [];
-      for (k = 0; k < cnt; k++) {
-        /* 角度抖动：每个点在自己的格子里随机偏移（越外圈偏得越多），但不越过邻格 */
-        jit = (rand() - 0.5) * step * (0.62 + 0.16 * ri);
-        arr.push({ th: phase + step * k + jit });
-      }
-      /* 第 3、4 圈按离扇区中心的角距选出列宁主义名额，其余是毛泽东主义 */
-      var leninSet = {};
-      if (LENIN_QUOTA[ri] > 0) {
-        var byNear = arr.map(function (o, idx) {
-          var dth = Math.atan2(Math.sin(o.th - SECTOR_C), Math.cos(o.th - SECTOR_C));
-          return { idx: idx, d: Math.abs(dth) };
-        }).sort(function (p, q) { return p.d - q.d; });
-        for (k = 0; k < LENIN_QUOTA[ri] && k < byNear.length; k++) leninSet[byNear[k].idx] = 1;
-      }
-      var ids = [];
-      for (k = 0; k < cnt; k++) {
-        if (ri < 2) id = marxInner[mIdx++];
-        else if (leninSet[k]) id = byGroup.lenin[lIdx++];
-        else id = byGroup.maoism[miIdx++];
-        if (id === undefined) id = CENTER_ID;
-        th = arr[k].th;
-        /* 半径：低频波浪 + 个体随机，每圈是凹凸不平的有机轮廓 */
-        r = RING_RADII[ri] * (1 + 0.085 * Math.sin(th * 2 + ri * 1.9) + 0.055 * Math.sin(th * 3 - ri * 1.1))
-          + (rand() - 0.5) * RING_RADII[ri] * 0.17;
-        x = ox + Math.cos(th) * r;
-        z = oz + Math.sin(th) * r;
-        /* 立体起伏：个体随机高低 + 慢波，让整张网有自然的纵深而不在一个平面上 */
-        y = (rand() - 0.5) * 0.13 * r + 0.05 * Math.sin(th * 3 + ri * 0.9) + (ri % 2 ? 0.03 : -0.02);
-        pos[id * 3] = x; pos[id * 3 + 1] = y; pos[id * 3 + 2] = z;
-        ids.push({ id: id, th: th });
-      }
-      ringNodes.push(ids);
+    for (k = 0; k < marxInner.length; k++) {
+      d = randDir();
+      r = 0.24 + 0.28 * Math.pow(rand(), 0.85);
+      put(marxInner[k], d, r);
     }
-    /* 兜底：若某组节点多出来没放上，围到最外圈（同样带抖动） */
-    var placed = {};
-    ringNodes.forEach(function (ring) { ring.forEach(function (o) { placed[o.id] = 1; }); });
-    placed[CENTER_ID] = 1;
+    /* 2) 列宁主义：围绕方向轴 A 的一团星团，半径 0.46 ~ 0.88 */
+    for (k = 0; k < byGroup.lenin.length; k++) {
+      do { d = randDir(); } while (dotA(d) < 0.16);
+      r = 0.46 + 0.42 * Math.pow(rand(), 0.8);
+      put(byGroup.lenin[k], d, r);
+    }
+    /* 3) 毛泽东主义：铺满外层球壳（避开列宁主义那一团），半径 0.58 ~ 1.10 */
+    for (k = 0; k < byGroup.maoism.length; k++) {
+      do { d = randDir(); } while (dotA(d) > 0.20);
+      r = 0.58 + 0.52 * Math.pow(rand(), 0.9);
+      put(byGroup.maoism[k], d, r);
+    }
+    /* 兜底：未放置的节点放到外层球壳 */
     for (k = 0; k < N; k++) {
-      if (placed[k]) continue;
-      th = Math.PI * 2 * k / N + (rand() - 0.5) * 0.4;
-      var rr = 1.02 * (1 + (rand() - 0.5) * 0.16);
-      pos[k * 3] = Math.cos(th) * rr; pos[k * 3 + 1] = (rand() - 0.5) * 0.12; pos[k * 3 + 2] = Math.sin(th) * rr;
+      if (k === CENTER_ID) continue;
+      if (pos[k * 3] === 0 && pos[k * 3 + 1] === 0 && pos[k * 3 + 2] === 0) {
+        d = randDir(); put(k, d, 0.55 + 0.5 * rand());
+      }
     }
   })();
 
-  /* 归一化：最大轴向范围拉到 1 */
+  /* 归一化：把包围盒中心移到原点（构图居中），再把最大半轴拉到 1 */
   (function normalize() {
-    var mx = 0.001, my = 0.001, mz = 0.001, j, ax;
+    var j, ax, mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9, mnz = 1e9, mxz = -1e9;
     for (j = 0; j < N; j++) {
-      ax = Math.abs(pos[j * 3]); if (ax > mx) mx = ax;
-      ax = Math.abs(pos[j * 3 + 1]); if (ax > my) my = ax;
-      ax = Math.abs(pos[j * 3 + 2]); if (ax > mz) mz = ax;
+      ax = pos[j * 3]; if (ax < mnx) mnx = ax; if (ax > mxx) mxx = ax;
+      ax = pos[j * 3 + 1]; if (ax < mny) mny = ax; if (ax > mxy) mxy = ax;
+      ax = pos[j * 3 + 2]; if (ax < mnz) mnz = ax; if (ax > mxz) mxz = ax;
     }
-    var sc = 1 / Math.max(mx, my, mz);
-    for (j = 0; j < N * 3; j++) pos[j] *= sc;
+    var ox = (mnx + mxx) / 2, oy = (mny + mxy) / 2, oz = (mnz + mxz) / 2;
+    var half = Math.max((mxx - mnx) / 2, (mxy - mny) / 2, (mxz - mnz) / 2) || 1;
+    var sc = 1 / half;
+    for (j = 0; j < N; j++) {
+      pos[j * 3] = (pos[j * 3] - ox) * sc;
+      pos[j * 3 + 1] = (pos[j * 3 + 1] - oy) * sc;
+      pos[j * 3 + 2] = (pos[j * 3 + 2] - oz) * sc;
+    }
   })();
 
-  /* ---------------- 连线：同心圈网线 + 中心辐射 + 跨组语义关联 ---------------- */
-  var links = [], linkSeen = {}, linkSame = [], linkBridge = [];
-  function addLink(a, b, isBridge) {
+  /* ---------------- 连线：核内辐射 + 同组语义 + 近邻丝线 + 跨组链接 ----------------
+     直线与曲线混搭：核内辐射是笔直的射线，语义与近邻连线部分是直线、部分带弧度
+     （linkBend，非 0 时画成有机的丝线）。 */
+  var links = [], linkSeen = {}, linkSame = [], linkBridge = [], linkBend = [];
+  var bendRand = seededRand(0x5eed7777);
+  function addLink(a, b, isBridge, bend) {
     if (a === b || a < 0 || b < 0 || a >= N || b >= N) return;
     var key = a < b ? a + '-' + b : b + '-' + a;
     if (linkSeen[key]) {
-      if (!isBridge) linkBridge[linkSeen[key] - 1] = false;   /* 同一条线既是网线又有语义关联 → 按网线画 */
+      if (!isBridge) linkBridge[linkSeen[key] - 1] = false;   /* 同一条线既是丝线又有语义关联 → 按丝线画 */
       return;
     }
     linkSeen[key] = links.length + 1;
     links.push([a, b]);
     linkSame.push(nodes[a].g === nodes[b].g);
     linkBridge.push(!!isBridge);
+    if (bend === undefined) {
+      /* 直线与曲线混搭：约四成是完全笔直的直线，其余带不同弧度的曲线 */
+      bend = bendRand() < 0.42 ? 0 : (bendRand() < 0.5 ? -1 : 1) * (0.08 + bendRand() * 0.22);
+    }
+    linkBend.push(bend);
   }
   var hubs = {}, members = {};
   for (i = 0; i < N; i++) {
@@ -177,36 +176,37 @@
     if (!members[nodes[i].g]) members[nodes[i].g] = [];
     members[nodes[i].g].push(i);
   }
+  function dist2(a, b) {
+    var dx = pos[a * 3] - pos[b * 3], dy = pos[a * 3 + 1] - pos[b * 3 + 1], dz = pos[a * 3 + 2] - pos[b * 3 + 2];
+    return dx * dx + dy * dy + dz * dz;
+  }
 
-  /* 1) 中心马克思主义 → 第 1 圈每个点（辐射线） */
-  for (i = 0; i < ringNodes[0].length; i++) addLink(CENTER_ID, ringNodes[0][i].id, false);
-  /* 2) 每一圈首尾相连成环 */
-  for (var ri2 = 0; ri2 < ringNodes.length; ri2++) {
-    var rn = ringNodes[ri2], rl = rn.length;
-    for (i = 0; i < rl; i++) addLink(rn[i].id, rn[(i + 1) % rl].id, false);
+  /* 1) 中心核心 → 其余马克思主义词条（核内辐射：笔直的射线） */
+  for (i = 0; i < N; i++) {
+    if (i !== CENTER_ID && nodes[i].g === 'marx') addLink(CENTER_ID, i, false, 0);
   }
-  /* 3) 相邻圈之间的辐射线：外圈每个点连内圈离它最近的点 */
-  for (var rj = 1; rj < ringNodes.length; rj++) {
-    var outerRing = ringNodes[rj], innerRing = ringNodes[rj - 1];
-    for (i = 0; i < outerRing.length; i++) {
-      var oNode = outerRing[i], bestJ = -1, bestD = 1e9, bj, d;
-      for (bj = 0; bj < innerRing.length; bj++) {
-        var iNode = innerRing[bj];
-        var dx0 = pos[oNode.id * 3] - pos[iNode.id * 3];
-        var dy0 = pos[oNode.id * 3 + 1] - pos[iNode.id * 3 + 1];
-        var dz0 = pos[oNode.id * 3 + 2] - pos[iNode.id * 3 + 2];
-        d = dx0 * dx0 + dy0 * dy0 + dz0 * dz0;
-        if (d < bestD) { bestD = d; bestJ = bj; }
-      }
-      if (bestJ >= 0) addLink(oNode.id, innerRing[bestJ].id, false);
-    }
-  }
-  /* 4) 跨组语义关联（bridges）：默认画得很淡，选中 / 聚焦时才凸显 */
+  /* 2) 语义关联（bridges）：同组的画成普通丝线，跨组的画得极淡 */
   (DATA.bridges || []).forEach(function (pair) {
     if (!pair || pair.length < 2) return;
-    addLink(byId[pair[0]], byId[pair[1]], true);
+    var a = byId[pair[0]], b = byId[pair[1]];
+    if (a === undefined || b === undefined) return;
+    addLink(a, b, nodes[a].g !== nodes[b].g);
   });
-  var innerIdx = ringNodes[0].map(function (o) { return o.id; });
+  /* 3) 近邻丝线：每个节点连向同组里最近的 1 ~ 2 个邻居（长线不连，避免糊成一团） */
+  var NEAR_D2 = 0.66 * 0.66;
+  for (i = 0; i < N; i++) {
+    if (i === CENTER_ID) continue;
+    var sameG = byGroup[nodes[i].g], best1 = -1, best2 = -1, d1 = 1e9, d2 = 1e9, j, dd;
+    for (j = 0; j < sameG.length; j++) {
+      var q = sameG[j];
+      if (q === i) continue;
+      dd = dist2(i, q);
+      if (dd < d1) { d2 = d1; best2 = best1; d1 = dd; best1 = q; }
+      else if (dd < d2) { d2 = dd; best2 = q; }
+    }
+    if (best1 >= 0 && d1 < NEAR_D2) addLink(i, best1, false);
+    if (best2 >= 0 && d2 < NEAR_D2) addLink(i, best2, false);
+  }
   var adj = [];
   for (i = 0; i < N; i++) adj.push([]);
   links.forEach(function (l, li) {
@@ -219,12 +219,19 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var w = 0, h = 0, dpr = 1;
   var narrow = window.innerWidth < 560;
-  var ROT_X0 = narrow ? -1.02 : -0.62, ROT_Y0 = 0.0;
+  var ROT_X0 = narrow ? -0.34 : -0.28, ROT_Y0 = 0.0;
   var rotX = ROT_X0, rotY = ROT_Y0;
-  var ZOOM0 = 1.03;
-  var zoom = ZOOM0, ZOOM_MIN = 0.7, ZOOM_MAX = 3.2;
+  var ZOOM0 = 1.14;
+  var zoom = ZOOM0, ZOOM_MIN = 0.55, ZOOM_MAX = 3.2;
   var velX = 0, velY = 0;
   var autoW = 1, idleAt = 0;
+  /* 星云自转速度倍率（0 = 暂停；顶栏转速按钮可调，存 localStorage） */
+  var SPIN_KEY = 'lib-spin-mul';
+  var spinMul = 1;
+  try {
+    var sm0 = parseFloat(localStorage.getItem(SPIN_KEY));
+    if (isFinite(sm0) && sm0 >= 0 && sm0 <= 8) spinMul = sm0;
+  } catch (e) {}
   var dragging = false, moved = false, lastX = 0, lastY = 0, startX = 0, startY = 0;
   var LONG_PRESS_MS = 460;
   var pressTimer = 0, pressNode = -1, pressAt = 0, longPressFired = false;
@@ -239,8 +246,41 @@
   for (i = 0; i < N; i++) proj.push({ x: 0, y: 0, z: 0, k: 1, r: 2 });
   var inView = false, running = false, raf = 0, lastT = 0, lastDraw = 0, dirty = true;
   function poke() { dirty = true; if (!running) draw(performance.now()); }
-  var CAM = 4.0;
+  var CAM = 3.2;   /* 焦距：越小透视越强，近大远小越明显 */
+  /* 自动适配屏幕：在若干旋转角度下采样投影后的最大半径（单位 R），保证整团星云怎么转都在画面内 */
+  var KMAX = 1;
+  (function measureExtent() {
+    var si, ri, j, ry, rx, cyv, syv, cxv, sxv, x, y, z, x1, z1, y2, z2, kk, d, best = 0;
+    for (si = 0; si < 24; si++) {
+      ry = Math.PI * 2 * si / 24;
+      cyv = Math.cos(ry); syv = Math.sin(ry);
+      for (ri = 0; ri < 6; ri++) {
+        rx = -0.34 + 0.52 * ri / 5;
+        cxv = Math.cos(rx); sxv = Math.sin(rx);
+        for (j = 0; j < N; j++) {
+          x = pos[j * 3]; y = pos[j * 3 + 1]; z = pos[j * 3 + 2];
+          x1 = x * cyv + z * syv; z1 = -x * syv + z * cyv;
+          y2 = y * cxv - z1 * sxv; z2 = y * sxv + z1 * cxv;
+          kk = CAM / (CAM - z2);
+          d = x1 * x1 * kk * kk + y2 * y2 * kk * kk;
+          if (d > best) best = d;
+        }
+      }
+    }
+    KMAX = Math.sqrt(best) || 1;
+  })();
   var hlKey = '', hlOn = null, hlEdge = null, hlGroup = null;
+
+  /* 星尘：极淡的漂浮微尘，给 3D 空间一点纵深与空气感 */
+  var DUST = [];
+  (function () {
+    var dr = seededRand(0x9e3779b9);
+    for (var d = 0; d < 44; d++) {
+      var dz = dr() * 2 - 1, da = dr() * Math.PI * 2, dh = Math.sqrt(Math.max(0, 1 - dz * dz));
+      var rad = 0.62 + dr() * 0.72;
+      DUST.push([Math.cos(da) * dh * rad, dz * rad, Math.sin(da) * dh * rad, 0.5 + dr() * 1.1]);
+    }
+  })();
 
   /* ---------------- 高亮表 ---------------- */
   function computeHighlight(active, groupFocus) {
@@ -295,8 +335,11 @@
     var gCol = function (g) { var c = GROUP_RGB[g] || GROUP_RGB.marx; return dark ? c.dark : c.light; };
     var rgba = function (c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a.toFixed(3) + ')'; };
 
-    var cx = w * 0.5, cy = h * (w < 560 ? 0.47 : 0.59);
-    var R = Math.min(w * 0.45, h * (w < 560 ? 0.46 : 0.72)) * zoom;
+    var narrowNow = w < 560;
+    var padT = narrowNow ? 98 : 78, padB = narrowNow ? 164 : 2;
+    var avH = Math.max(120, h - padT - padB);
+    var cx = w * 0.5, cy = padT + avH * 0.5;
+    var R = Math.min(w * 0.46, avH * 0.5) / KMAX * zoom;
 
     if (pointer.inside && !dragging) hover = pick(pointer.x, pointer.y);
     else if (dragging) hover = -1;
@@ -326,16 +369,16 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    /* 极淡的中心光晕，给 3D 一点空气感 */
-    var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.62);
-    grad.addColorStop(0, dark ? 'rgba(255,255,255,.05)' : 'rgba(148,22,22,.045)');
+    /* 极淡的中心氛围光，给 3D 一点空气感 */
+    var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.58);
+    grad.addColorStop(0, dark ? 'rgba(255,255,255,.055)' : 'rgba(148,22,22,.05)');
     grad.addColorStop(0.55, dark ? 'rgba(255,255,255,.012)' : 'rgba(29,29,31,.018)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
     /* 3D 旋转 + 透视投影 */
-    var tilt = reduced ? 0 : Math.sin(now * 0.00035) * 0.055;
+    var tilt = reduced ? 0 : Math.sin(now * 0.00035) * 0.075;
     var rx = rotX + tilt, ry = rotY;
     var cyv = Math.cos(ry), syv = Math.sin(ry);
     var cxv = Math.cos(rx), sxv = Math.sin(rx);
@@ -353,10 +396,26 @@
       p.y = cy - y2 * k;
       p.z = z2;
       p.k = k / R;
-      p.r = (i === centerIdx ? 8.2 : (nodes[i].hub ? 5.6 : (nodes[i].major ? 4.0 : 3.0))) * p.k;
+      p.r = (i === centerIdx ? 7.6 : (nodes[i].hub ? 5.0 : (nodes[i].major ? 3.6 : 2.7))) * p.k;
     }
 
-    /* 连线：先画跨组关联（中性淡灰），再画同组局部线框（用所属流派颜色），近处粗、远处淡 */
+    /* 星尘：画在丝线与节点之前，像悬浮在星云里的小光点 */
+    for (var di = 0; di < DUST.length; di++) {
+      var du = DUST[di];
+      var dx1 = du[0] * cyv + du[2] * syv;
+      var dz1 = -du[0] * syv + du[2] * cyv;
+      var dy2 = du[1] * cxv - dz1 * sxv;
+      var dz2 = du[1] * sxv + dz1 * cxv;
+      var dk = R * CAM / (CAM - dz2);
+      var ddp = Math.max(0, Math.min(1, (dz2 + 1) * 0.5));
+      ctx.fillStyle = inkA((dark ? 0.03 : 0.025) + 0.16 * Math.pow(ddp, 1.4));
+      ctx.beginPath();
+      ctx.arc(cx + dx1 * dk, cy - dy2 * dk, du[3] * (0.45 + 0.75 * ddp), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    /* 连线：先画跨组关联（极淡），再画同组丝线（用所属流派颜色），
+       每条线带一点弧度，像神经纤维；近处粗而亮、远处细而淡（景深雾化） */
     ctx.lineCap = 'round';
     for (var pass = 0; pass < 2; pass++) {
       for (i = 0; i < links.length; i++) {
@@ -366,27 +425,31 @@
         var pa = proj[a], pb = proj[b];
         var lv = hlEdge[i];
         var depthMid = Math.max(0, Math.min(1, ((pa.z + pb.z) * 0.5 + 1) * 0.5));
-        var tf = 0.3 + 0.7 * depthMid;
+        var tf = 0.18 + 0.82 * Math.pow(depthMid, 1.5);
         if (lv === 2) {
           /* 与悬停 / 选中点直接相连的线：点亮所属流派颜色 */
-          ctx.strokeStyle = colorMode ? rgba(activeCol, 0.7 * Math.max(0.6, tf)) : inkA(0.5 * Math.max(0.6, tf));
-          ctx.lineWidth = 1.55;
+          ctx.strokeStyle = colorMode ? rgba(activeCol, 0.72 * Math.max(0.6, tf)) : inkA(0.5 * Math.max(0.6, tf));
+          ctx.lineWidth = 1.45;
         } else if (lv === 0) {
-          ctx.strokeStyle = inkA((dark ? 0.035 : 0.028) * tf);
+          ctx.strokeStyle = inkA((dark ? 0.03 : 0.022) * tf);
           ctx.lineWidth = 1;
         } else if (isBridge) {
-          ctx.strokeStyle = inkA((dark ? 0.085 : 0.07) * tf);
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = inkA((dark ? 0.07 : 0.055) * tf);
+          ctx.lineWidth = 0.9;
         } else if (colorMode && linkSame[i] && nodes[a].g === activeG) {
-          ctx.strokeStyle = rgba(activeCol, (dark ? 0.58 : 0.52) * tf);
-          ctx.lineWidth = 0.85 + 0.65 * depthMid;
+          ctx.strokeStyle = rgba(activeCol, (dark ? 0.6 : 0.52) * tf);
+          ctx.lineWidth = 0.8 + 0.6 * depthMid;
         } else {
-          ctx.strokeStyle = inkA((dark ? 0.32 : 0.27) * tf);
-          ctx.lineWidth = 0.75 + 0.6 * depthMid;
+          ctx.strokeStyle = inkA((dark ? 0.3 : 0.22) * tf);
+          ctx.lineWidth = 0.65 + 0.55 * depthMid;
         }
+        var ldx = pb.x - pa.x, ldy = pb.y - pa.y;
+        var llen = Math.sqrt(ldx * ldx + ldy * ldy) || 1;
+        var loff = linkBend[i] * llen;
         ctx.beginPath();
         ctx.moveTo(pa.x, pa.y);
-        ctx.lineTo(pb.x, pb.y);
+        ctx.quadraticCurveTo((pa.x + pb.x) * 0.5 - ldy / llen * loff,
+                             (pa.y + pb.y) * 0.5 + ldx / llen * loff, pb.x, pb.y);
         ctx.stroke();
       }
     }
@@ -426,8 +489,19 @@
       var tinted = colorMode && nd.g === activeG;
       var col = tinted ? gCol(nd.g) : ink;
       var depthN = Math.max(0, Math.min(1, (pp.z + 1) * 0.5));
-      var alpha = (0.4 + 0.6 * depthN) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
+      var alpha = (0.28 + 0.72 * depthN) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
       if (lvl < 0.5) alpha *= lvl < 0.3 ? (dark ? 0.55 : 0.42) : 0.78;
+
+      /* 柔光晕（廉价两层）：给每个点一层淡淡的辉光，像悬浮着发光的记忆粒子 */
+      if (!isHot && i !== centerIdx) {
+        ctx.fillStyle = rgba(col, alpha * (0.045 + 0.075 * depthN));
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, pp.r * 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pp.x, pp.y, pp.r * 1.75, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (isHot) {
         var halo = ctx.createRadialGradient(pp.x, pp.y, 0, pp.x, pp.y, pp.r * 4.8);
@@ -443,6 +517,13 @@
       ctx.beginPath();
       ctx.arc(pp.x, pp.y, isHot ? pp.r + 1.6 : pp.r, 0, Math.PI * 2);
       ctx.fill();
+      /* 浅色模式下给近处的大节点一点高光，像悬浮着的小球，增强体积感 */
+      if (!dark && pp.r > 3.4 && lvl > 0.5) {
+        ctx.fillStyle = 'rgba(255,255,255,.42)';
+        ctx.beginPath();
+        ctx.arc(pp.x - pp.r * 0.32, pp.y - pp.r * 0.32, pp.r * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       /* 点亮的亮黄色节点在浅色背景上加一圈极细的深色描边，保证可辨 */
       if (!dark && tinted && nd.g === 'marx') {
         ctx.strokeStyle = 'rgba(120,80,0,.32)';
@@ -562,9 +643,11 @@
       var g = btn.getAttribute('data-g');
       if (focusGroup === g) {
         focusGroup = null; hasSelected = false; selected = hubs[g] || 0;
+        idleAt = performance.now();          /* 取消聚焦 → 稍后恢复自转 */
         showCard(selected);
       } else {
         focusGroup = g; hasSelected = false;
+        autoW = 0; velX = velY = 0;          /* 聚焦某流派 → 星云停下，方便查看 */
         selected = hubs[g] !== undefined ? hubs[g] : 0;
         showCard(selected);
       }
@@ -649,6 +732,7 @@
         try { if (canvas.hasPointerCapture && canvas.hasPointerCapture(pid)) canvas.releasePointerCapture(pid); } catch (err) {}
         if (hit >= 0) {
           selected = hit; hasSelected = true; focusGroup = null;
+          autoW = 0;                           /* 固定选中一个点后停止自转 */
           showCard(hit); syncLegend();
         }
         poke();
@@ -703,9 +787,11 @@
       velX = velY = 0;
       if (hit >= 0) {
         selected = hit; hasSelected = true; focusGroup = null;
+        autoW = 0;                             /* 固定选中一个点后停止自转 */
         showCard(hit);
       } else {
         hasSelected = false; focusGroup = null;
+        idleAt = performance.now();            /* 取消选中 → 稍后恢复自转 */
         if (cardEl) cardEl.removeAttribute('data-g');
       }
       syncLegend();
@@ -768,13 +854,14 @@
         velY *= Math.pow(0.02, dt);
         dirty = true;
       }
-      if (!reduced && now - idleAt > 1400) {
+      /* 自转：选中某个词条或聚焦流派时停下（固定住方便查看）；转速由 spinMul 调节，0 = 暂停 */
+      if (!reduced && spinMul > 0 && !hasSelected && !focusGroup && now - idleAt > 1400) {
         autoW += (1 - autoW) * Math.min(1, dt * 1.8);
-        rotY += 0.115 * autoW * dt;
+        rotY += 0.115 * spinMul * autoW * dt;
         dirty = true;
       }
     }
-    if (now - lastDraw >= 33 || (reduced && dirty)) {
+    if (dirty && (now - lastDraw >= 33 || reduced)) {
       lastDraw = now;
       draw(now);
     }
@@ -802,4 +889,93 @@
   });
   window.addEventListener('resize', function () { poke(); }, { passive: true });
   resize();
+
+  /* ================= 顶栏转速按钮 + 星云转速面板 =================
+     滚到理论页时，顶栏的弹幕按钮换成「转速」按钮（body.on-theory，由 CSS 切换显隐），
+     点击弹出转速面板（复用弹幕设置面板的样式）；离开理论页自动还原弹幕按钮。
+     转速会话存 localStorage（lib-spin-mul）：0 = 暂停，0.2× ~ 8×。 */
+  var SPIN_MIN = 0.2, SPIN_MAX = 8;
+  var spinBtn = document.getElementById('spinBtn');
+  var spinSet = document.getElementById('spinSet');
+  var spinRange = document.getElementById('spinSpeed');
+  var spinVal = document.getElementById('spinSpeedVal');
+  function spinFmt(v) {
+    if (v <= 0.001) return '暂停';
+    return (v < 10 ? (Math.round(v * 10) / 10).toFixed(1) : String(Math.round(v))) + '×';
+  }
+  function spinToSlider(v) {
+    if (v <= 0.001) return 0;
+    var tt = Math.log(Math.max(SPIN_MIN, Math.min(SPIN_MAX, v)) / SPIN_MIN) / Math.log(SPIN_MAX / SPIN_MIN);
+    return Math.max(1, Math.min(100, Math.round(1 + 99 * tt)));
+  }
+  function sliderToSpin(t) {
+    if (t <= 0) return 0;
+    return SPIN_MIN * Math.pow(SPIN_MAX / SPIN_MIN, (Math.max(0, Math.min(100, t)) - 1) / 99);
+  }
+  function syncSpinUI() {
+    if (spinRange) spinRange.value = String(spinToSlider(spinMul));
+    if (spinVal) spinVal.textContent = spinFmt(spinMul);
+  }
+  function applySpin(v, persist) {
+    spinMul = Math.max(0, Math.min(SPIN_MAX, v));
+    if (spinMul > 0 && spinMul < SPIN_MIN) spinMul = SPIN_MIN;
+    syncSpinUI();
+    if (persist) { try { localStorage.setItem(SPIN_KEY, String(spinMul)); } catch (e) {} }
+    if (running) { dirty = true; if (spinMul > 0) idleAt = Math.min(idleAt, performance.now()); }
+    else poke();
+  }
+  if (spinRange) {
+    spinRange.addEventListener('input', function () {
+      applySpin(sliderToSpin(parseFloat(spinRange.value)), true);
+    });
+  }
+  syncSpinUI();
+
+  var spinTimer = null;
+  function openSpinSet() {
+    if (!spinSet) return;
+    clearTimeout(spinTimer);
+    spinSet.hidden = false;
+    void spinSet.offsetWidth;
+    spinSet.classList.add('is-open');
+  }
+  function closeSpinSet() {
+    if (!spinSet || spinSet.hidden) return;
+    clearTimeout(spinTimer);
+    spinSet.classList.remove('is-open');
+    spinTimer = setTimeout(function () { spinSet.hidden = true; }, 230);
+    if (spinBtn) { try { spinBtn.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  if (spinBtn) spinBtn.addEventListener('click', openSpinSet);
+  if (spinSet) {
+    var spinDone = document.getElementById('spinSetDone');
+    if (spinDone) spinDone.addEventListener('click', closeSpinSet);
+    spinSet.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('[data-spinset-close]')) closeSpinSet();
+    });
+  }
+  /* Esc 关转速面板（theory.js 比 app.js 先注册，stopImmediatePropagation 避免触发路由） */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && spinSet && !spinSet.hidden) {
+      e.stopImmediatePropagation();
+      closeSpinSet();
+    }
+  });
+
+  /* 当前是否停在理论页：舞台覆盖视口中央一半高度即算「到这个页面」 */
+  var theoryOn = false;
+  function syncTheoryView() {
+    var r = stage.getBoundingClientRect();
+    var mid = (window.innerHeight || document.documentElement.clientHeight || 0) * 0.5;
+    var on = r.width > 0 && r.height > 0 && r.top <= mid && r.bottom >= mid;
+    if (on === theoryOn) return;
+    theoryOn = on;
+    document.body.classList.toggle('on-theory', on);
+    if (!on && spinSet && !spinSet.hidden) closeSpinSet();
+  }
+  window.addEventListener('scroll', syncTheoryView, { passive: true });
+  window.addEventListener('resize', syncTheoryView);
+  window.addEventListener('hashchange', syncTheoryView);
+  window.addEventListener('load', syncTheoryView);
+  syncTheoryView();
 })();
