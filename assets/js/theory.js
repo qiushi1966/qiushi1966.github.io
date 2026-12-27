@@ -4,7 +4,7 @@
    · 词条（马克思主义 / 列宁主义 / 毛泽东主义）在 3D 空间里排布成脑形两半球
      （点 + 连线构成，无填充底壳），自动缓慢旋转，可拖动旋转（带惯性）、
      滚轮 / 双指捏合 / 按钮缩放；
-   · 悬停高亮该节点及其关联连线；点击选中并在左下角玻璃卡片显示释义；
+   · 默认黑白灰；悬停 / 长按（或轻点）选中后对应流派点亮颜色，左下角玻璃卡片显示释义；
    · 流派图例可聚焦某一流派；滚出视野自动暂停 rAF，省电省内存；
    · 纯 2D Canvas 自写 3D 投影，无任何第三方库。
    ========================================================= */
@@ -45,6 +45,13 @@
   }
   var N = nodes.length;
   var i;
+
+  /* 流派配色：马克思主义 亮黄 / 列宁主义 暗红 / 毛泽东主义 亮红（浅色、深色各一档） */
+  var GROUP_RGB = {
+    marx:   { light: [232, 166, 0],  dark: [255, 214, 10] },   /* 亮黄 */
+    lenin:  { light: [176, 42, 42],  dark: [198, 60, 60] },    /* 暗红（不过暗，与亮红拉开层次） */
+    maoism: { light: [238, 44, 44],  dark: [255, 66, 66] }     /* 亮红 */
+  };
 
   /* ---------------- 3D 脑形布局：左右大脑半球 + 小脑 + 脑干 ----------------
      节点贴在带脑回褶皱的脑表面：左右半球沿纵裂分开，后下方是小脑，底部中线是脑干；
@@ -240,10 +247,17 @@
   var w = 0, h = 0, dpr = 1;
   var ROT_X0 = -0.15, ROT_Y0 = -1.02;
   var rotX = ROT_X0, rotY = ROT_Y0;
-  var zoom = 1, ZOOM_MIN = 0.7, ZOOM_MAX = 2.8;
+  var ZOOM0 = 1.25;
+  var zoom = ZOOM0, ZOOM_MIN = 0.7, ZOOM_MAX = 3.2;
   var velX = 0, velY = 0;
   var autoW = 1, idleAt = 0;
   var dragging = false, moved = false, lastX = 0, lastY = 0, startX = 0, startY = 0;
+  var LONG_PRESS_MS = 460;
+  var pressTimer = 0, pressNode = -1, pressAt = 0, longPressFired = false;
+  function cancelPress() {
+    if (pressTimer) { clearTimeout(pressTimer); pressTimer = 0; }
+    pressNode = -1;
+  }
   var pointer = { x: -1, y: -1, inside: false };
   var hover = -1;
   var selected = 0, hasSelected = false, focusGroup = null;
@@ -302,13 +316,13 @@
     if (!w || !h) return;
     var dark = root.getAttribute('data-theme') === 'dark';
     var ink = dark ? [245, 245, 247] : [29, 29, 31];
-    var accent = dark ? [232, 86, 86] : [176, 34, 34];
     var bgRGBA = dark ? 'rgba(0,0,0,.72)' : 'rgba(251,251,253,.86)';
     var inkA = function (a) { return 'rgba(' + ink[0] + ',' + ink[1] + ',' + ink[2] + ',' + a.toFixed(3) + ')'; };
-    var accA = function (a) { return 'rgba(' + accent[0] + ',' + accent[1] + ',' + accent[2] + ',' + a.toFixed(3) + ')'; };
+    var gCol = function (g) { var c = GROUP_RGB[g] || GROUP_RGB.marx; return dark ? c.dark : c.light; };
+    var rgba = function (c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a.toFixed(3) + ')'; };
 
-    var cx = w * (w < 560 ? 0.5 : 0.52), cy = h * (w < 560 ? 0.45 : 0.48);
-    var R = Math.min(w * (w < 560 ? 0.30 : 0.38), h * 0.40) * zoom;
+    var cx = w * (w < 560 ? 0.5 : 0.575), cy = h * (w < 560 ? 0.48 : 0.64);
+    var R = Math.min(w * (w < 560 ? 0.34 : 0.36), h * (w < 560 ? 0.34 : 0.365)) * zoom;
 
     if (pointer.inside && !dragging) hover = pick(pointer.x, pointer.y);
     else if (dragging) hover = -1;
@@ -329,6 +343,11 @@
       computeHighlight(-1, null);
     }
     if (!dragging) canvas.style.cursor = hover >= 0 ? 'pointer' : 'grab';
+
+    /* 默认整张网黑白灰；只有选中 / 悬停 / 聚焦流派时，对应流派才点亮颜色 */
+    var colorMode = hover >= 0 || hasSelected || !!focusGroup;
+    var activeG = hover >= 0 ? nodes[hover].g : (hasSelected ? nodes[selected].g : (focusGroup || ''));
+    var activeCol = colorMode ? gCol(activeG) : ink;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -363,7 +382,7 @@
       p.r = (nodes[i].hub ? 5.8 : (nodes[i].major ? 4.2 : 3.2)) * p.k;
     }
 
-    /* 连线：先画跨组关联（淡），再画同组局部线框（较实），近处粗、远处淡 */
+    /* 连线：先画跨组关联（中性淡灰），再画同组局部线框（用所属流派颜色），近处粗、远处淡 */
     ctx.lineCap = 'round';
     for (var pass = 0; pass < 2; pass++) {
       for (i = 0; i < links.length; i++) {
@@ -375,14 +394,18 @@
         var depthMid = Math.max(0, Math.min(1, ((pa.z + pb.z) * 0.5 + 1) * 0.5));
         var tf = 0.3 + 0.7 * depthMid;
         if (lv === 2) {
-          ctx.strokeStyle = accA(0.55 * Math.max(0.55, tf));
-          ctx.lineWidth = 1.2;
+          /* 与悬停 / 选中点直接相连的线：点亮所属流派颜色 */
+          ctx.strokeStyle = colorMode ? rgba(activeCol, 0.7 * Math.max(0.6, tf)) : inkA(0.5 * Math.max(0.6, tf));
+          ctx.lineWidth = 1.55;
         } else if (lv === 0) {
-          ctx.strokeStyle = inkA((dark ? 0.04 : 0.032) * tf);
+          ctx.strokeStyle = inkA((dark ? 0.035 : 0.028) * tf);
           ctx.lineWidth = 1;
         } else if (isBridge) {
           ctx.strokeStyle = inkA((dark ? 0.15 : 0.13) * tf);
           ctx.lineWidth = 1;
+        } else if (colorMode && nodes[a].g === activeG) {
+          ctx.strokeStyle = rgba(activeCol, (dark ? 0.55 : 0.5) * tf);
+          ctx.lineWidth = 0.8 + 0.6 * depthMid;
         } else {
           ctx.strokeStyle = inkA((dark ? 0.34 : 0.3) * tf);
           ctx.lineWidth = 0.7 + 0.55 * depthMid;
@@ -426,25 +449,32 @@
       var nd = nodes[i], pp = proj[i];
       var lvl = hlOn[i];
       var isHot = i === hover || (hover < 0 && hasSelected && i === selected);
-      var col = isHot || (focusGroup && nd.g === focusGroup && i === hubs[focusGroup]) ? accent : ink;
+      var tinted = colorMode && nd.g === activeG;
+      var col = tinted ? gCol(nd.g) : ink;
       var depthN = Math.max(0, Math.min(1, (pp.z + 1) * 0.5));
-      var alpha = (0.34 + 0.66 * depthN) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
-      if (lvl < 0.5) alpha *= lvl < 0.3 ? (dark ? 0.62 : 0.5) : 0.8;
+      var alpha = (0.4 + 0.6 * depthN) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
+      if (lvl < 0.5) alpha *= lvl < 0.3 ? (dark ? 0.55 : 0.42) : 0.78;
 
       if (isHot) {
-        var halo = ctx.createRadialGradient(pp.x, pp.y, 0, pp.x, pp.y, pp.r * 4.4);
-        halo.addColorStop(0, accA(0.34));
-        halo.addColorStop(0.45, accA(0.12));
-        halo.addColorStop(1, accA(0));
+        var halo = ctx.createRadialGradient(pp.x, pp.y, 0, pp.x, pp.y, pp.r * 4.8);
+        halo.addColorStop(0, rgba(col, 0.42));
+        halo.addColorStop(0.45, rgba(col, 0.16));
+        halo.addColorStop(1, rgba(col, 0));
         ctx.fillStyle = halo;
         ctx.beginPath();
-        ctx.arc(pp.x, pp.y, pp.r * 4.4, 0, Math.PI * 2);
+        ctx.arc(pp.x, pp.y, pp.r * 4.8, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + Math.min(1, alpha).toFixed(3) + ')';
+      ctx.fillStyle = rgba(col, Math.min(1, alpha));
       ctx.beginPath();
-      ctx.arc(pp.x, pp.y, isHot ? pp.r + 1.3 : pp.r, 0, Math.PI * 2);
+      ctx.arc(pp.x, pp.y, isHot ? pp.r + 1.6 : pp.r, 0, Math.PI * 2);
       ctx.fill();
+      /* 点亮的亮黄色节点在浅色背景上加一圈极细的深色描边，保证可辨 */
+      if (!dark && tinted && nd.g === 'marx') {
+        ctx.strokeStyle = 'rgba(120,80,0,.32)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
 
       if ((nd.hub || nd.major) && lvl > 0.3 && (!curLabel || curLabel.idx !== i)) {
         /* 主节点小标签：按近到远绘制，撞上已有标签就暂不显示，旋转后再现身 */
@@ -465,7 +495,25 @@
       }
     }
 
-    /* 当前节点的大标签（红色胶囊底） */
+    /* 长按进度环：按住节点时绕节点转一圈，走满即选中 */
+    if (pressNode >= 0 && !moved && proj[pressNode]) {
+      var ppr = proj[pressNode];
+      var frac = Math.max(0, Math.min(1, (now - pressAt) / LONG_PRESS_MS));
+      ctx.beginPath();
+      ctx.arc(ppr.x, ppr.y, ppr.r + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = inkA(0.2);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (frac > 0) {
+        ctx.beginPath();
+        ctx.arc(ppr.x, ppr.y, ppr.r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        ctx.strokeStyle = inkA(0.9);
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+    }
+
+    /* 当前节点的大标签（胶囊底） */
     if (curLabel) {
       var txt = nodes[curLabel.idx].label;
       ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
@@ -474,7 +522,7 @@
       ctx.fillStyle = bgRGBA;
       roundRect(ctx, curLabel.x - 9, curLabel.y - 13, curLabel.w + 18, 26, 13);
       ctx.fill();
-      ctx.fillStyle = accA(1);
+      ctx.fillStyle = colorMode ? rgba(gCol(nodes[curLabel.idx].g), 1) : inkA(1);
       ctx.fillText(txt, curLabel.x, curLabel.y + 0.5);
     }
     dirty = false;
@@ -499,6 +547,7 @@
   function showCard(idx) {
     var nd = nodes[idx] || nodes[0];
     if (!nd) return;
+    if (cardEl) cardEl.setAttribute('data-g', (hasSelected || focusGroup) ? nd.g : '');
     if (tagEl) tagEl.textContent = groupName[nd.g] || '';
     if (nameEl) nameEl.textContent = nd.label;
     if (descEl) descEl.textContent = nd.desc || '';
@@ -559,7 +608,7 @@
   function resetView() {
     focusGroup = null; hasSelected = false; selected = 0;
     rotX = ROT_X0; rotY = ROT_Y0; velX = velY = 0; autoW = 0; idleAt = performance.now();
-    zoom = 1; updateZoomButtons();
+    zoom = ZOOM0; updateZoomButtons();
     showCard(0); syncLegend(); poke();
   }
   var resetBtn = document.getElementById('theoryReset');
@@ -591,7 +640,7 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       return;
     }
-    dragging = true; moved = false;
+    dragging = true; moved = false; longPressFired = false;
     startX = lastX = e.clientX; startY = lastY = e.clientY;
     velX = velY = 0; autoW = 0;
     pointer.x = e.clientX - canvas.getBoundingClientRect().left;
@@ -600,14 +649,39 @@
     canvas.style.cursor = 'grabbing';
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     if (e.pointerType === 'mouse') e.preventDefault();
+
+    /* 长按节点 460ms 选中（转圈进度环），期间不动才生效 */
+    cancelPress();
+    var hit0 = pick(pointer.x, pointer.y);
+    if (hit0 >= 0) {
+      pressNode = hit0; pressAt = performance.now();
+      var pid = e.pointerId;
+      pressTimer = setTimeout(function () {
+        pressTimer = 0;
+        if (!dragging || moved || longPressFired) { pressNode = -1; return; }
+        var hit = pressNode;
+        pressNode = -1;
+        longPressFired = true;
+        dragging = false;
+        velX = velY = 0;
+        try { if (canvas.hasPointerCapture && canvas.hasPointerCapture(pid)) canvas.releasePointerCapture(pid); } catch (err) {}
+        if (hit >= 0) {
+          selected = hit; hasSelected = true; focusGroup = null;
+          showCard(hit); syncLegend();
+        }
+        poke();
+      }, LONG_PRESS_MS);
+    }
   });
   canvas.addEventListener('pointermove', function (e) {
     if (activePointers[e.pointerId]) { activePointers[e.pointerId].x = e.clientX; activePointers[e.pointerId].y = e.clientY; }
     if (ptrCount() >= 2 && pinchStart > 0) {
+      cancelPress();
       var pd = pinchDist();
       if (pd > 0) setZoom(pinchZoom * pd / pinchStart);
       return;
     }
+    if (longPressFired) return;
     var rect = canvas.getBoundingClientRect();
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
@@ -615,7 +689,7 @@
     if (dragging) {
       var dx = e.clientX - lastX, dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
-      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 6) moved = true;
+      if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 8) { moved = true; cancelPress(); }
       var s = 0.0056;
       rotY += dx * s;
       rotX = Math.max(-1.05, Math.min(1.05, rotX + dy * s));
@@ -629,6 +703,14 @@
   function endDrag(e) {
     if (e) delete activePointers[e.pointerId];
     if (ptrCount() < 2) pinchStart = 0;
+    cancelPress();
+    if (longPressFired) {
+      longPressFired = false;
+      dragging = false;
+      try { if (e && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      poke();
+      return;
+    }
     if (!dragging) return;
     dragging = false;
     try { if (e && canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
@@ -642,6 +724,7 @@
         showCard(hit);
       } else {
         hasSelected = false; focusGroup = null;
+        if (cardEl) cardEl.removeAttribute('data-g');
       }
       syncLegend();
     }
@@ -650,8 +733,9 @@
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', function (e) {
     if (e) delete activePointers[e.pointerId];
-    pinchStart = 0; dragging = false; idleAt = performance.now(); poke();
+    pinchStart = 0; dragging = false; longPressFired = false; cancelPress(); idleAt = performance.now(); poke();
   });
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });   /* 触屏长按节点不弹系统菜单 */
 
   /* 缩放：Ctrl/⌘ + 滚轮（触控板双指捏合会自带 ctrlKey）、双指触屏捏合、右上角 +/− 按钮 */
   canvas.addEventListener('wheel', function (e) {
@@ -672,6 +756,7 @@
   canvas.addEventListener('pointerleave', function () {
     pointer.inside = false;
     if (!dragging) { hover = -1; canvas.style.cursor = 'grab'; }
+    if (!dragging) cancelPress();
     poke();
   });
   canvas.addEventListener('keydown', function (e) {
