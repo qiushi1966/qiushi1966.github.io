@@ -1,9 +1,9 @@
 /* =========================================================
-   “理论脑图”节点数据（马克思主义 / 列宁主义 / 毛泽东思想 / 毛泽东主义）
+   “理论脑图”节点数据（马克思主义 / 列宁主义 / 毛泽东主义）
    ---------------------------------------------------------
    每条节点：[id, 名称, 所属流派, 释义, 是否主节点]
    - id 唯一（英文短横线）；
-   - 流派：marx / lenin / mao / maoism；
+   - 流派：marx / lenin / maoism（毛泽东思想与毛泽东主义合并为“毛泽东主义”）；
    - 释义为中性、简要的词条说明；
    - 第 5 项写 1 表示该组主节点（会显示常驻标签，并且是组内星形连线中心）。
    连线自动生成：每个节点连本组主节点 + 组内相邻节点；额外跨组连线见 bridges。
@@ -13,7 +13,6 @@ window.THEORY_DATA = {
   groups: [
     { id: 'marx',   name: '马克思主义' },
     { id: 'lenin',  name: '列宁主义' },
-    { id: 'mao',    name: '毛泽东思想' },
     { id: 'maoism', name: '毛泽东主义' }
   ],
   nodes: [
@@ -79,44 +78,43 @@ window.THEORY_DATA = {
     ['cooperative-plan', '合作社计划', 'lenin', '列宁晚年提出的通过合作社引导农民走社会主义道路的设想。'],
     ['subbotnik', '共产主义星期六义务劳动', 'lenin', '1919 年莫斯科工人自发兴起的无报酬义务劳动，被视为共产主义精神的萌芽。'],
 
-    /* ---------------- 毛泽东思想 ---------------- */
-    ['mao-thought', '毛泽东思想', 'mao', '马克思列宁主义在中国的运用和发展，是中国共产党集体智慧的结晶。', 1],
-    ['sinicization', '马克思主义中国化', 'mao', '把马克思主义普遍真理同中国具体实际相结合，形成中国化的理论成果。'],
-    ['new-democratic', '新民主主义革命', 'mao', '无产阶级领导的、人民大众的、反对帝国主义、封建主义和官僚资本主义的革命。'],
-    ['rural-city', '农村包围城市', 'mao', '中国革命道路：先在农村建立根据地，积蓄力量，逐步夺取全国政权。'],
-    ['armed-power', '武装夺取政权', 'mao', '以革命武装反对反革命武装，“枪杆子里面出政权”。'],
-    ['mass-line', '群众路线', 'mao', '一切为了群众，一切依靠群众，从群众中来，到群众中去。'],
-    ['shishiqiushi', '实事求是', 'mao', '从实际出发，理论联系实际，在实践中检验真理和发展真理。'],
-    ['united-front', '统一战线', 'mao', '团结一切可以团结的力量，是中国共产党领导革命胜利的重要法宝。'],
-    ['three-magics', '三大法宝', 'mao', '统一战线、武装斗争、党的建设，是中国共产党在革命中战胜敌人的三大法宝。'],
-    ['party-building', '党的建设', 'mao', '着重从思想上建党，坚持民主集中制，培养理论联系实际等优良作风。'],
-    ['protracted', '论持久战', 'mao', '毛泽东 1938 年著作，科学预见抗日战争的三阶段和最终胜利的前途。'],
-    ['contradiction', '矛盾论', 'mao', '阐明对立统一规律，分析矛盾的普遍性与特殊性、主要矛盾与次要矛盾。'],
-    ['practice', '实践论', 'mao', '阐明认识来源于实践又反过来指导实践，实践是检验真理的标准。'],
-    ['spark', '星星之火，可以燎原', 'mao', '1930 年毛泽东的通信，论证小块红色政权能够长期存在并发展壮大。'],
-    ['jinggangshan', '井冈山道路', 'mao', '建立农村革命根据地、开展武装斗争与土地革命的中国革命道路。'],
-    ['serve-people', '为人民服务', 'mao', '1944 年毛泽东的演讲，阐明共产党和人民军队的根本宗旨。'],
-    ['two-necessary', '两个务必', 'mao', '1949 年提出：务必保持谦虚谨慎、不骄不躁，务必保持艰苦奋斗的作风。'],
-    ['ten-relations', '论十大关系', 'mao', '1956 年毛泽东论述社会主义建设中的十种重大关系，探索适合中国的建设道路。'],
-    ['internal-contradiction', '正确处理人民内部矛盾', 'mao', '区分敌我与人民内部两类不同性质的矛盾，用民主方法处理人民内部矛盾。'],
-    ['three-transforms', '三大改造', 'mao', '1953—1956 年对农业、手工业和资本主义工商业的社会主义改造。'],
-    ['independence', '独立自主', 'mao', '中国的事情要靠中国人民自己来办，坚持国家主权和民族独立。'],
-    ['self-reliance', '自力更生', 'mao', '依靠本国力量发展经济和技术，争取外援但不依赖外援。'],
-    ['patriotism-intl', '爱国主义与国际主义', 'mao', '既是爱国主义者，又是国际主义者，把中国的事业同世界人民的事业联系起来。'],
-    ['criticism', '批评与自我批评', 'mao', '党的三大作风之一，通过积极的思想斗争纠正缺点、增强团结。'],
-    ['yugong', '愚公移山', 'mao', '1945 年毛泽东的闭幕词，喻指持之以恒、依靠人民的力量克服困难。'],
-    ['land-revolution', '土地革命', 'mao', '没收地主土地分配给农民，是民主革命的基本内容和中心任务。'],
-    ['people-commune', '人民公社', 'mao', '1958 年起在农村建立的政社合一组织，1980 年代撤销。'],
-    ['great-leap', '大跃进', 'mao', '1958 年开始的“大跃进”运动，因脱离实际、违背经济规律而使国民经济遭受严重困难。'],
-    ['people-democratic', '人民民主专政', 'mao', '工人阶级领导的、以工农联盟为基础的对人民实行民主、对敌人实行专政的国家制度。'],
-    ['people-war', '人民战争', 'mao', '依靠人民群众、以人民军队为主力进行的革命战争，是毛泽东军事思想的核心。'],
-    ['anti-book-worship', '反对本本主义', 'mao', '1930 年毛泽东的著作，提出“没有调查，没有发言权”，反对教条主义。'],
-    ['investigation', '调查研究', 'mao', '一切从实际出发，深入群众了解真实情况，是制定政策的基础。'],
-    ['hundred-flowers', '百花齐放百家争鸣', 'mao', '1956 年提出的繁荣科学文化事业的方针。'],
-    ['overall-consideration', '统筹兼顾', 'mao', '处理各方面利益关系时兼顾国家、集体、个人和不同群体，调动一切积极因素。'],
+    /* ---------------- 毛泽东主义（原毛泽东思想条目并入） ---------------- */
+    ['sinicization', '马克思主义中国化', 'maoism', '把马克思主义普遍真理同中国具体实际相结合，形成中国化的理论成果。'],
+    ['new-democratic', '新民主主义革命', 'maoism', '无产阶级领导的、人民大众的、反对帝国主义、封建主义和官僚资本主义的革命。'],
+    ['rural-city', '农村包围城市', 'maoism', '中国革命道路：先在农村建立根据地，积蓄力量，逐步夺取全国政权。'],
+    ['armed-power', '武装夺取政权', 'maoism', '以革命武装反对反革命武装，“枪杆子里面出政权”。'],
+    ['mass-line', '群众路线', 'maoism', '一切为了群众，一切依靠群众，从群众中来，到群众中去。'],
+    ['shishiqiushi', '实事求是', 'maoism', '从实际出发，理论联系实际，在实践中检验真理和发展真理。'],
+    ['united-front', '统一战线', 'maoism', '团结一切可以团结的力量，是中国共产党领导革命胜利的重要法宝。'],
+    ['three-magics', '三大法宝', 'maoism', '统一战线、武装斗争、党的建设，是中国共产党在革命中战胜敌人的三大法宝。'],
+    ['party-building', '党的建设', 'maoism', '着重从思想上建党，坚持民主集中制，培养理论联系实际等优良作风。'],
+    ['protracted', '论持久战', 'maoism', '毛泽东 1938 年著作，科学预见抗日战争的三阶段和最终胜利的前途。'],
+    ['contradiction', '矛盾论', 'maoism', '阐明对立统一规律，分析矛盾的普遍性与特殊性、主要矛盾与次要矛盾。'],
+    ['practice', '实践论', 'maoism', '阐明认识来源于实践又反过来指导实践，实践是检验真理的标准。'],
+    ['spark', '星星之火，可以燎原', 'maoism', '1930 年毛泽东的通信，论证小块红色政权能够长期存在并发展壮大。'],
+    ['jinggangshan', '井冈山道路', 'maoism', '建立农村革命根据地、开展武装斗争与土地革命的中国革命道路。'],
+    ['serve-people', '为人民服务', 'maoism', '1944 年毛泽东的演讲，阐明共产党和人民军队的根本宗旨。'],
+    ['two-necessary', '两个务必', 'maoism', '1949 年提出：务必保持谦虚谨慎、不骄不躁，务必保持艰苦奋斗的作风。'],
+    ['ten-relations', '论十大关系', 'maoism', '1956 年毛泽东论述社会主义建设中的十种重大关系，探索适合中国的建设道路。'],
+    ['internal-contradiction', '正确处理人民内部矛盾', 'maoism', '区分敌我与人民内部两类不同性质的矛盾，用民主方法处理人民内部矛盾。'],
+    ['three-transforms', '三大改造', 'maoism', '1953—1956 年对农业、手工业和资本主义工商业的社会主义改造。'],
+    ['independence', '独立自主', 'maoism', '中国的事情要靠中国人民自己来办，坚持国家主权和民族独立。'],
+    ['self-reliance', '自力更生', 'maoism', '依靠本国力量发展经济和技术，争取外援但不依赖外援。'],
+    ['patriotism-intl', '爱国主义与国际主义', 'maoism', '既是爱国主义者，又是国际主义者，把中国的事业同世界人民的事业联系起来。'],
+    ['criticism', '批评与自我批评', 'maoism', '党的三大作风之一，通过积极的思想斗争纠正缺点、增强团结。'],
+    ['yugong', '愚公移山', 'maoism', '1945 年毛泽东的闭幕词，喻指持之以恒、依靠人民的力量克服困难。'],
+    ['land-revolution', '土地革命', 'maoism', '没收地主土地分配给农民，是民主革命的基本内容和中心任务。'],
+    ['people-commune', '人民公社', 'maoism', '1958 年起在农村建立的政社合一组织，1980 年代撤销。'],
+    ['great-leap', '大跃进', 'maoism', '1958 年开始的“大跃进”运动，因脱离实际、违背经济规律而使国民经济遭受严重困难。'],
+    ['people-democratic', '人民民主专政', 'maoism', '工人阶级领导的、以工农联盟为基础的对人民实行民主、对敌人实行专政的国家制度。'],
+    ['people-war', '人民战争', 'maoism', '依靠人民群众、以人民军队为主力进行的革命战争，是毛泽东军事思想的核心。'],
+    ['anti-book-worship', '反对本本主义', 'maoism', '1930 年毛泽东的著作，提出“没有调查，没有发言权”，反对教条主义。'],
+    ['investigation', '调查研究', 'maoism', '一切从实际出发，深入群众了解真实情况，是制定政策的基础。'],
+    ['hundred-flowers', '百花齐放百家争鸣', 'maoism', '1956 年提出的繁荣科学文化事业的方针。'],
+    ['overall-consideration', '统筹兼顾', 'maoism', '处理各方面利益关系时兼顾国家、集体、个人和不同群体，调动一切积极因素。'],
 
     /* ---------------- 毛泽东主义 ---------------- */
-    ['maoism', '毛泽东主义', 'maoism', '对毛泽东晚年思想与“继续革命”理论的一种指称，学界与不同流派的用法不尽相同，常与毛泽东思想相区别。', 1],
+    ['maoism', '毛泽东主义', 'maoism', '以毛泽东晚年思想与“继续革命”理论为主要内容的理论体系，学界与不同流派的用法不尽相同。', 1],
     ['cont-revolution', '继续革命理论', 'maoism', '认为社会主义社会仍存在阶级和阶级斗争，需要不断在上层建筑和意识形态领域进行革命。'],
     ['cont-rev-dict', '无产阶级专政下继续革命', 'maoism', '1967 年提出的理论，成为“文化大革命”的理论依据。'],
     ['cultural-rev', '文化大革命', 'maoism', '1966—1976 年由毛泽东发动的政治运动，给党、国家和各族人民带来严重灾难。'],
@@ -134,7 +132,7 @@ window.THEORY_DATA = {
     ['down-to-countryside', '上山下乡', 'maoism', '“文化大革命”期间组织知识青年到农村和边疆接受劳动锻炼的群众运动。']
   ],
   bridges: [
-    ['marxism', 'leninism'], ['marxism', 'mao-thought'], ['leninism', 'mao-thought'], ['mao-thought', 'maoism'], ['marxism', 'maoism'],
+    ['marxism', 'leninism'], ['leninism', 'maoism'], ['marxism', 'maoism'],
     ['class', 'line-struggle'], ['dictatorship', 'state-rev'], ['dictatorship', 'commune'], ['dictatorship', 'vanguard'], ['dictatorship', 'cont-rev-dict'],
     ['commune', 'state-rev'], ['manifesto', 'scientific-soc'], ['capital', 'surplus'], ['dialectics', 'contradiction'], ['dialectics', 'practice'],
     ['materialism', 'shishiqiushi'], ['imperialism', 'national-colonial'], ['imperialism', 'three-worlds'], ['one-country', 'october'],
@@ -145,7 +143,7 @@ window.THEORY_DATA = {
     ['internal-contradiction', 'contradiction'], ['independence', 'self-reliance'], ['two-necessary', 'party-building'], ['criticism', 'self-criticism'],
     ['cont-revolution', 'cont-rev-dict'], ['cont-revolution', 'class'], ['cont-rev-dict', 'cultural-rev'], ['cultural-rev', 'anti-revision'],
     ['cultural-rev', 'dazibao'], ['cultural-rev', 'rebel'], ['cultural-rev', 'capitalist-roader'], ['cultural-rev', 'mass-dictatorship'],
-    ['cultural-rev', 'proletarian-art'], ['anti-revision', 'two-lines'], ['cont-rev-dict', 'line-struggle'], ['cont-revolution', 'mao-thought'],
+    ['cultural-rev', 'proletarian-art'], ['anti-revision', 'two-lines'], ['cont-rev-dict', 'line-struggle'], ['cont-revolution', 'maoism'],
     ['three-worlds', 'national-colonial'], ['people-commune', 'three-transforms'], ['great-leap', 'people-commune'], ['great-leap', 'ten-relations'],
     ['proletarian-art', 'serve-people'], ['class-lines', 'cultural-rev'], ['class-lines', 'line-struggle'], ['class', 'class-lines'],
     ['value-theory', 'surplus'], ['variable-capital', 'surplus'], ['accumulation', 'capital'], ['labor-power', 'surplus'],
