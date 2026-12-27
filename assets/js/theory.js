@@ -65,14 +65,28 @@
   var centerIdx = CENTER_ID;
 
   var pos = new Float64Array(N * 3);
-  /* 同心圆网：中心 → 第 1 圈 → 第 2 圈 → 第 3 圈 → 第 4 圈（10 / 21 / 30 / 45 个点）。
+  /* 同心圆网：中心 → 第 1 ~ 4 圈（10 / 21 / 30 / 45 个点）。
      第 1、2 圈是其余马克思主义词条；第 3、4 圈是列宁主义（左上扇区）与毛泽东主义。
-     整张网躺在 XZ 平面并带轻微起伏，配合倾斜视角呈现可旋转的立体大网。 */
+     但每一圈都不是标准圆：角度、半径、圆心、高度都带有机抖动，像自然生长的网。 */
   var RING_COUNTS = [10, 21, 30, 45];
   var RING_RADII = [0.245, 0.485, 0.74, 1.02];
   var ringNodes = [];   /* 每圈节点按角度从 0 到 2π 排序 */
+
+  /* 确定性伪随机（Mulberry32）：每次打开形状一致，但看起来像自然生长，而不是规整同心圆 */
+  function seededRand(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   (function placeWeb() {
-    var ri, k, cnt, r, th, x, y, z, id, off;
+    var rand = seededRand(0x19660712);
+    var ri, k, cnt, r, th, x, y, z, id, step, phase, jit, ox, oz;
     var marxInner = byGroup.marx.filter(function (id0) { return id0 !== CENTER_ID; });
     /* 第 3、4 圈里列宁主义占的扇区（偏左上） */
     var LENIN_QUOTA = [0, 0, 10, 16];
@@ -80,9 +94,17 @@
     var mIdx = 0, lIdx = 0, miIdx = 0;
     for (ri = 0; ri < 4; ri++) {
       cnt = RING_COUNTS[ri];
-      off = ri === 0 ? 0.25 : 0;
+      step = Math.PI * 2 / cnt;
+      phase = 0.25 + rand() * Math.PI * 2;
+      /* 每圈圆心略微偏移：不再严格同心 */
+      ox = ri === 0 ? 0 : (rand() - 0.5) * 0.085 * ri;
+      oz = ri === 0 ? 0 : (rand() - 0.5) * 0.085 * ri;
       var arr = [];
-      for (k = 0; k < cnt; k++) arr.push({ th: off + Math.PI * 2 * k / cnt });
+      for (k = 0; k < cnt; k++) {
+        /* 角度抖动：每个点在自己的格子里随机偏移（越外圈偏得越多），但不越过邻格 */
+        jit = (rand() - 0.5) * step * (0.62 + 0.16 * ri);
+        arr.push({ th: phase + step * k + jit });
+      }
       /* 第 3、4 圈按离扇区中心的角距选出列宁主义名额，其余是毛泽东主义 */
       var leninSet = {};
       if (LENIN_QUOTA[ri] > 0) {
@@ -99,24 +121,27 @@
         else id = byGroup.maoism[miIdx++];
         if (id === undefined) id = CENTER_ID;
         th = arr[k].th;
-        r = RING_RADII[ri] + 0.012 * Math.sin(th * 5 + ri * 1.7);
-        x = Math.cos(th) * r;
-        z = Math.sin(th) * r;
-        /* 立体起伏：波状高低 + 相邻圈上下错开 */
-        y = 0.06 * Math.sin(th * 3 + ri * 0.9) * r + (ri % 2 ? 0.03 : -0.02) + 0.025 * Math.cos(th * 2 - ri * 0.8);
+        /* 半径：低频波浪 + 个体随机，每圈是凹凸不平的有机轮廓 */
+        r = RING_RADII[ri] * (1 + 0.085 * Math.sin(th * 2 + ri * 1.9) + 0.055 * Math.sin(th * 3 - ri * 1.1))
+          + (rand() - 0.5) * RING_RADII[ri] * 0.17;
+        x = ox + Math.cos(th) * r;
+        z = oz + Math.sin(th) * r;
+        /* 立体起伏：个体随机高低 + 慢波，让整张网有自然的纵深而不在一个平面上 */
+        y = (rand() - 0.5) * 0.13 * r + 0.05 * Math.sin(th * 3 + ri * 0.9) + (ri % 2 ? 0.03 : -0.02);
         pos[id * 3] = x; pos[id * 3 + 1] = y; pos[id * 3 + 2] = z;
         ids.push({ id: id, th: th });
       }
       ringNodes.push(ids);
     }
-    /* 兜底：若某组节点多出来没放上，围到最外圈 */
+    /* 兜底：若某组节点多出来没放上，围到最外圈（同样带抖动） */
     var placed = {};
     ringNodes.forEach(function (ring) { ring.forEach(function (o) { placed[o.id] = 1; }); });
     placed[CENTER_ID] = 1;
     for (k = 0; k < N; k++) {
       if (placed[k]) continue;
-      th = Math.PI * 2 * k / N;
-      pos[k * 3] = Math.cos(th) * 1.02; pos[k * 3 + 1] = 0; pos[k * 3 + 2] = Math.sin(th) * 1.02;
+      th = Math.PI * 2 * k / N + (rand() - 0.5) * 0.4;
+      var rr = 1.02 * (1 + (rand() - 0.5) * 0.16);
+      pos[k * 3] = Math.cos(th) * rr; pos[k * 3 + 1] = (rand() - 0.5) * 0.12; pos[k * 3 + 2] = Math.sin(th) * rr;
     }
   })();
 
