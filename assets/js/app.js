@@ -513,8 +513,9 @@
       if (dmPressTimer) { clearTimeout(dmPressTimer); dmPressTimer = null; }
       dmBtn.classList.remove('is-pressing');
     }
-    /* 长按 480ms 打开弹幕设置；轻点仍是开关 */
+    /* 长按 480ms 打开弹幕设置；轻点仍是开关（滚到理论页时该按钮换成转速按钮，见 theory.js） */
     dmBtn.addEventListener('pointerdown', function (e) {
+      if (document.body.classList.contains('on-theory')) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       dmLongFired = false;
       dmPressPoint = { x: e.clientX, y: e.clientY };
@@ -535,12 +536,17 @@
       dmBtn.addEventListener(ev, dmCancelPress);
     });
     dmBtn.addEventListener('click', function (e) {
+      if (document.body.classList.contains('on-theory')) return;
       if (dmLongFired) { dmLongFired = false; e.preventDefault(); return; }
       dmOn = !dmOn;
       try { localStorage.setItem(DM_KEY, dmOn ? '1' : '0'); } catch (err) {}
       dmSync();
     });
-    dmBtn.addEventListener('contextmenu', function (e) { e.preventDefault(); openDmSet(); });
+    dmBtn.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      if (document.body.classList.contains('on-theory')) return;
+      openDmSet();
+    });
   }
   window.addEventListener('resize', function () {
     if (!dm.running) return;
