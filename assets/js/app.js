@@ -1612,26 +1612,54 @@
     return null;
   }
 
-  /* 整首预取：先查 Cache Storage，再 fetch + 逐块进度；完成后生成 Blob URL */
+  /* 带宽让位闸门：同一曲目正在流式播放时，只有前方已缓存 ≥ 12 秒才允许后台预取继续吃带宽；
+     刚开始/正在等缓冲（duration 未知）或缓冲不足时先停读，把带宽全留给正在听的流，避免两边抢带宽变卡 */
+  function gateOpen(i) {
+    if (!audio || i !== trackIdx) return true;
+    if (audio.paused || audio.ended) return true;
+    var d = audio.duration;
+    if (!isFinite(d) || d <= 0) return false;
+    var ahead = 0;
+    try { if (audio.buffered && audio.buffered.length) ahead = audio.buffered.end(audio.buffered.length - 1) - audio.currentTime; } catch (e) {}
+    return ahead >= 12;
+  }
+  function abortPrefetch(i) {
+    var m = med(i);
+    if (m.state !== 'loading') return;
+    m.state = 'idle'; m.loaded = 0; m.total = 0;
+    var ac = m.abort;
+    m.abort = null;
+    if (ac) { try { ac.abort(); } catch (e) {} }
+  }
+
+  /* 整首预取：先查 Cache Storage，再 fetch + 逐块进度；完成后生成 Blob URL。
+     边播边下：播放/缓冲期间会被 gateOpen 停读让路，缓冲充裕或暂停/播完后自动续传 */
   function prefetch(i) {
     var m = med(i);
     if (m.state === 'loading' || m.state === 'ready') return;
     var url = trackUrl(i);
     if (!url) return;
     m.state = 'loading'; m.loaded = 0; m.total = 0;
+    var ac = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    m.abort = ac;
     refreshUI();
     var cp = openCache();
     var first = cp ? cp.then(function (c) { return c.match(url); }).catch(function () { return null; }) : Promise.resolve(null);
     first.then(function (hit) {
       if (hit) return hit.blob();
-      return fetch(url).then(function (r) {
+      return fetch(url, ac ? { signal: ac.signal } : undefined).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
         var total = parseInt(r.headers.get('Content-Length') || '0', 10);
         if (total > 0 && m.total !== total) { m.total = total; refreshUI(); }
         if (!r.body || typeof r.body.getReader !== 'function') return r.blob();
         var reader = r.body.getReader(), chunks = [], loaded = 0;
         function pump() {
+          if (m.state !== 'loading') return Promise.resolve(null);       /* 已被 abortPrefetch 取消 */
+          if (!gateOpen(i)) {
+            return new Promise(function (res) { setTimeout(function () { res(pump()); }, 450); });
+          }
           return reader.read().then(function (step) {
+            if (m.state !== 'loading') return null;
             if (step.done) return new Blob(chunks, { type: 'audio/mp4' });
             if (step.value) { chunks.push(step.value); loaded += step.value.length; }
             m.loaded = loaded;
@@ -1642,6 +1670,8 @@
         return pump();
       });
     }).then(function (blob) {
+      if (m.state !== 'loading') return;                                /* 中途被取消：丢弃 */
+      m.abort = null;
       if (!blob || !blob.size) throw new Error('empty blob');
       if (m.blobUrl) { try { URL.revokeObjectURL(m.blobUrl); } catch (e) {} }
       m.blobUrl = URL.createObjectURL(blob);
@@ -1655,7 +1685,7 @@
       }
       onMediaReady(i);
     }).catch(function () {
-      if (m.state === 'loading') { m.state = 'error'; refreshUI(); }
+      if (m.state === 'loading') { m.state = 'error'; m.abort = null; refreshUI(); }
     });
   }
 
@@ -1668,14 +1698,17 @@
     if (!cur) {
       /* 还没挂过源：直接换成下好的本地 Blob，等用户点播放时秒开 */
       audio.src = m.blobUrl;
+      audio.setAttribute('data-tid', trackList[i].id || String(i));
       try { audio.preload = 'auto'; audio.load(); } catch (e) {}
       refreshUI();
       return;
     }
-    /* 正在听流式源：记下进度，切到本地 Blob 后回到原位置继续播放 */
-    swapResume = { pos: audio.currentTime || 0, play: !audio.paused && !audio.ended };
+    /* 正在听流式源（或停在流式源中途）：记下进度，切到本地 Blob 后回到原位置继续 */
+    var endedNow = audio.ended;
+    swapResume = { pos: endedNow ? 0 : (audio.currentTime || 0), play: !audio.paused && !endedNow };
     swapping = true;
     audio.src = m.blobUrl;
+    audio.setAttribute('data-tid', trackList[i].id || String(i));
     try { audio.load(); } catch (e) {}
     refreshUI();
   }
@@ -1684,8 +1717,13 @@
     if (!audio || !trackList[i]) return;
     var src = localReady(i) ? med(i).blobUrl : trackSrc(i);
     if (!src || audio.getAttribute('src') === src) return;
+    var tid = trackList[i].id || String(i);
+    var same = audio.getAttribute('data-tid') === tid;
+    var pos = same ? (audio.currentTime || 0) : 0;     /* 同一首暂停中途换源：保留播放位置 */
     swapResume = null; swapping = false;
     audio.src = src;
+    audio.setAttribute('data-tid', tid);
+    if (pos > 0.05 && !audio.ended) swapResume = { pos: pos, play: false };
     try { audio.load(); } catch (e) {}
   }
 
@@ -1723,6 +1761,7 @@
     try { localStorage.setItem(TRACK_KEY, trackList[idx].id); } catch (e) {}
     autoShrunk = false;
     audio.pause();
+    for (var pk = 0; pk < trackList.length; pk++) if (pk !== idx) abortPrefetch(pk);
     if (med(idx).state === 'idle' || med(idx).state === 'error') prefetch(idx);
     playAnthem();
   }
