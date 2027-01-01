@@ -578,9 +578,12 @@
   /* ---------------- 首页磁吸滚动：滑向第二屏（理论页）未滑完时自动补完对齐 ----------------
      · 向下滚时一旦滑过一半（离理论页顶只剩 < 50% 视口高）→ 自动平滑补完，正好对齐到理论页顶；
      · 滚动停住时若离理论页顶 / 页面顶很近（< 12% / 10% 视口高）→ 轻轻吸过去（磁吸回正）；
-     · 用户再次滚轮 / 触摸 / 按键会立刻取消吸附，把控制权还回去。 */
+     · 用户再次滚轮 / 触摸 / 按键会立刻取消吸附，把控制权还回去；
+     · 停稳位置记在 snapRestY：已经校准好的地方，非用户手势引起的 scroll 事件
+       （切换主题、布局重排、字体加载等）即使冒出来也不会再次校准，杜绝反复回校 / 滚动条闪烁。 */
   var snapTheory = $('#theory');
   var snapAnim = false, snapRaf = 0, snapTarget = 0, snapLastY = window.pageYOffset || 0, snapIdleT = 0;
+  var snapRestY = snapLastY;      /* 上一次吸附/校准停稳的位置；离它 < 2px 视为「已经对齐」 */
   function snapTop() {
     if (!snapTheory) return 0;
     var r = snapTheory.getBoundingClientRect();
@@ -592,10 +595,17 @@
     if (document.hidden) return false;
     return true;
   }
+  function snapDone() {
+    snapAnim = false;
+    snapLastY = snapRestY = window.pageYOffset || 0;
+  }
   function snapGoTo(target) {
     var from = window.pageYOffset, dist = target - from;
-    if (Math.abs(dist) < 1) return;
-    if (reduced) { window.scrollTo(0, target); return; }
+    if (Math.abs(dist) < 1.5) {                      /* 已经对齐：不产生任何滚动 */
+      if (Math.abs(dist) < 0.75) snapRestY = from;
+      return;
+    }
+    if (reduced) { window.scrollTo(0, target); snapDone(); return; }
     if (snapAnim && Math.abs(snapTarget - target) < 2) return;
     if (snapAnim) cancelAnimationFrame(snapRaf);
     snapAnim = true; snapTarget = target;
@@ -607,19 +617,22 @@
       var e = 1 - Math.pow(1 - p, 3);              /* easeOutCubic，收尾柔和 */
       window.scrollTo(0, from + dist * e);
       if (p < 1) snapRaf = requestAnimationFrame(step);
-      else { snapAnim = false; snapLastY = window.pageYOffset || 0; }
+      else snapDone();
     }
     snapRaf = requestAnimationFrame(step);
   }
-  function snapCancel() {
+  /* 用户插手（滚轮 / 触摸 / 按键）：若正吸附中则取消动画，并把中断处记为「已停稳」，不自动回吸 */
+  function snapUserInput() {
     if (!snapAnim) return;
     snapAnim = false;
     cancelAnimationFrame(snapRaf);
-    snapLastY = window.pageYOffset || 0;
+    snapLastY = snapRestY = window.pageYOffset || 0;
   }
   function snapSettle() {
     if (snapAnim || !snapAllowed()) return;
-    var y = window.pageYOffset, top = snapTop(), vh = window.innerHeight || 1;
+    var y = window.pageYOffset;
+    if (Math.abs(y - snapRestY) < 2) return;         /* 就在上次停稳处附近：不重新校准 */
+    var top = snapTop(), vh = window.innerHeight || 1;
     if (Math.abs(y - top) <= vh * 0.12) snapGoTo(top);
     else if (y > 1 && y <= vh * 0.10) snapGoTo(0);
   }
@@ -627,19 +640,20 @@
     if (!snapAllowed()) return;
     var y = window.pageYOffset;
     if (snapAnim) { snapLastY = y; return; }
-    var top = snapTop(), vh = window.innerHeight || 1;
-    var down = y > snapLastY + 0.5;
+    var prev = snapLastY;
     snapLastY = y;
+    if (Math.abs(y - snapRestY) < 2) return;         /* 没离开上次停稳的位置：忽略（主题切换 / 重排等杂音） */
+    var top = snapTop(), vh = window.innerHeight || 1;
     clearTimeout(snapIdleT);
-    if (down && y > top - vh * 0.5 && y < top - 2) {
-      snapGoTo(top);                               /* 滑过一半 → 自动补完到第二屏 */
+    if (y > prev + 0.5 && y > top - vh * 0.5 && y < top - 2) {
+      snapGoTo(top);                               /* 向下滑过一半 → 自动补完到第二屏 */
       return;
     }
     snapIdleT = setTimeout(snapSettle, 150);
   }
   window.addEventListener('scroll', onSnapScroll, { passive: true });
   ['wheel', 'touchstart', 'keydown'].forEach(function (ev) {
-    window.addEventListener(ev, snapCancel, { passive: true });
+    window.addEventListener(ev, snapUserInput, { passive: true });
   });
 
   /* ---------------- 弹幕设置面板（长按弹幕按钮弹出，改动实时预览） ---------------- */
