@@ -99,33 +99,39 @@
       pos[id * 3] = d[0] * r; pos[id * 3 + 1] = d[1] * r; pos[id * 3 + 2] = d[2] * r;
     }
     function dotA(d) { return d[0] * AX + d[1] * AY + d[2] * AZ; }
-    var k, d, r;
+    var k, d, r, yy, rr2, ph;
     pos[CENTER_ID * 3] = 0; pos[CENTER_ID * 3 + 1] = 0; pos[CENTER_ID * 3 + 2] = 0;
 
-    /* 1) 核内：其余马克思主义词条，半径 0.24 ~ 0.52 的核球 */
+    /* 1) 外壳（规则）：毛泽东主义 49 个词条均匀铺在一个近球面上
+          （斐波那契球面 + 小角度抖动 + 半径 0.88~1.0 微抖）→ 外轮廓就是一个规整的球 */
+    var mao = byGroup.maoism, nM = mao.length;
+    for (k = 0; k < nM; k++) {
+      yy = 1 - 2 * (k + 0.5) / nM;
+      yy += (rand() - 0.5) * 0.05;
+      yy = Math.max(-0.995, Math.min(0.995, yy));
+      rr2 = Math.sqrt(Math.max(0, 1 - yy * yy));
+      ph = k * 2.399963229728653 + (rand() - 0.5) * 0.34;   /* 黄金角 + 抖动 */
+      d = [Math.cos(ph) * rr2, yy, Math.sin(ph) * rr2];
+      put(mao[k], d, 0.88 + 0.12 * Math.pow(rand(), 0.7));
+    }
+    /* 2) 内部（不规则）：列宁主义——偏左上方向轴 A 的一团星团，藏在壳内（半径 0.40~0.76） */
+    for (k = 0; k < byGroup.lenin.length; k++) {
+      do { d = randDir(); } while (dotA(d) < 0.16);
+      r = 0.40 + 0.36 * Math.pow(rand(), 0.8);
+      put(byGroup.lenin[k], d, r);
+    }
+    /* 3) 内部（不规则）：马克思主义核——半径 0.22~0.50 的核球，随机散布 */
     var marxInner = byGroup.marx.filter(function (id0) { return id0 !== CENTER_ID; });
     for (k = 0; k < marxInner.length; k++) {
       d = randDir();
-      r = 0.24 + 0.28 * Math.pow(rand(), 0.85);
+      r = 0.22 + 0.28 * Math.pow(rand(), 0.85);
       put(marxInner[k], d, r);
     }
-    /* 2) 列宁主义：围绕方向轴 A 的一团星团，半径 0.46 ~ 0.88 */
-    for (k = 0; k < byGroup.lenin.length; k++) {
-      do { d = randDir(); } while (dotA(d) < 0.16);
-      r = 0.46 + 0.42 * Math.pow(rand(), 0.8);
-      put(byGroup.lenin[k], d, r);
-    }
-    /* 3) 毛泽东主义：铺满外层球壳（避开列宁主义那一团），半径 0.58 ~ 1.10 */
-    for (k = 0; k < byGroup.maoism.length; k++) {
-      do { d = randDir(); } while (dotA(d) > 0.20);
-      r = 0.58 + 0.52 * Math.pow(rand(), 0.9);
-      put(byGroup.maoism[k], d, r);
-    }
-    /* 兜底：未放置的节点放到外层球壳 */
+    /* 兜底：未放置的节点放到壳内 */
     for (k = 0; k < N; k++) {
       if (k === CENTER_ID) continue;
       if (pos[k * 3] === 0 && pos[k * 3 + 1] === 0 && pos[k * 3 + 2] === 0) {
-        d = randDir(); put(k, d, 0.55 + 0.5 * rand());
+        d = randDir(); put(k, d, 0.5 + 0.4 * rand());
       }
     }
   })();
@@ -221,7 +227,7 @@
   var narrow = window.innerWidth < 560;
   var ROT_X0 = narrow ? -0.34 : -0.28, ROT_Y0 = 0.0;
   var rotX = ROT_X0, rotY = ROT_Y0;
-  var ZOOM0 = 1.14;
+  var ZOOM0 = 1.06;
   var zoom = ZOOM0, ZOOM_MIN = 0.55, ZOOM_MAX = 3.2;
   var velX = 0, velY = 0;
   var autoW = 1, idleAt = 0;
@@ -336,7 +342,7 @@
     var rgba = function (c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a.toFixed(3) + ')'; };
 
     var narrowNow = w < 560;
-    var padT = narrowNow ? 98 : 78, padB = narrowNow ? 164 : 2;
+    var padT = narrowNow ? 96 : 18, padB = narrowNow ? 164 : 0;
     var avH = Math.max(120, h - padT - padB);
     var cx = w * 0.5, cy = padT + avH * 0.5;
     var R = Math.min(w * 0.46, avH * 0.5) / KMAX * zoom;
@@ -368,14 +374,6 @@
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-
-    /* 极淡的中心氛围光，给 3D 一点空气感 */
-    var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.58);
-    grad.addColorStop(0, dark ? 'rgba(255,255,255,.055)' : 'rgba(148,22,22,.05)');
-    grad.addColorStop(0.55, dark ? 'rgba(255,255,255,.012)' : 'rgba(29,29,31,.018)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
 
     /* 3D 旋转 + 透视投影 */
     var tilt = reduced ? 0 : Math.sin(now * 0.00035) * 0.075;
@@ -489,19 +487,9 @@
       var tinted = colorMode && nd.g === activeG;
       var col = tinted ? gCol(nd.g) : ink;
       var depthN = Math.max(0, Math.min(1, (pp.z + 1) * 0.5));
-      var alpha = (0.28 + 0.72 * depthN) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
+      /* 明暗透视：越靠前越实，越靠后越淡（纯色点，无高光、无辉光） */
+      var alpha = (0.16 + 0.84 * Math.pow(depthN, 1.25)) * (lvl >= 0.9 ? 1 : (lvl >= 0.5 ? 0.85 : 0.9));
       if (lvl < 0.5) alpha *= lvl < 0.3 ? (dark ? 0.55 : 0.42) : 0.78;
-
-      /* 柔光晕（廉价两层）：给每个点一层淡淡的辉光，像悬浮着发光的记忆粒子 */
-      if (!isHot && i !== centerIdx) {
-        ctx.fillStyle = rgba(col, alpha * (0.045 + 0.075 * depthN));
-        ctx.beginPath();
-        ctx.arc(pp.x, pp.y, pp.r * 2.7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(pp.x, pp.y, pp.r * 1.75, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       if (isHot) {
         var halo = ctx.createRadialGradient(pp.x, pp.y, 0, pp.x, pp.y, pp.r * 4.8);
@@ -517,13 +505,6 @@
       ctx.beginPath();
       ctx.arc(pp.x, pp.y, isHot ? pp.r + 1.6 : pp.r, 0, Math.PI * 2);
       ctx.fill();
-      /* 浅色模式下给近处的大节点一点高光，像悬浮着的小球，增强体积感 */
-      if (!dark && pp.r > 3.4 && lvl > 0.5) {
-        ctx.fillStyle = 'rgba(255,255,255,.42)';
-        ctx.beginPath();
-        ctx.arc(pp.x - pp.r * 0.32, pp.y - pp.r * 0.32, pp.r * 0.3, 0, Math.PI * 2);
-        ctx.fill();
-      }
       /* 点亮的亮黄色节点在浅色背景上加一圈极细的深色描边，保证可辨 */
       if (!dark && tinted && nd.g === 'marx') {
         ctx.strokeStyle = 'rgba(120,80,0,.32)';
