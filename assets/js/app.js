@@ -884,6 +884,14 @@
     return (window.FULLTEXT && window.FULLTEXT[b.t]) || null;
   }
 
+  /* 该篇的全文脚本列表：普通文章只有一个文件；大文章按 ~72KB 分片，首片就能先读，其余顺序续载 */
+  function fullSrcs(fig, title) {
+    var p = window.FULL_PARTS && window.FULL_PARTS[fig] && window.FULL_PARTS[fig][title];
+    if (p && p.length) return p;
+    var one = FULL_INDEX[fig] && FULL_INDEX[fig][title];
+    return one ? [one] : null;
+  }
+
   function hasInSite(f, b) {
     return !!(f && FULL_INDEX[f.key] && FULL_INDEX[f.key][b.t]);
   }
@@ -906,34 +914,6 @@
     script.onload = function () { finish(true); };
     script.onerror = function () { finish(false); };
     document.head.appendChild(script);
-  }
-
-  /* 空闲时把当前人物页的全部全文逐篇提前载入：首次点击也不必等网络 */
-  var prefetchToken = 0;
-  function idle(fn, timeout) {
-    if (window.requestIdleCallback) window.requestIdleCallback(fn, { timeout: timeout || 1200 });
-    else setTimeout(fn, 120);
-  }
-  function prefetchFigure(f) {
-    var map = FULL_INDEX[f.key];
-    if (!map) return;
-    var token = ++prefetchToken;
-    var titles = Object.keys(map);
-    var i = 0;
-    function next() {
-      if (token !== prefetchToken) return;
-      /* 正在阅读时不抢主线程，关窗或最小化后继续 */
-      if (readerOpen) { idle(next, 900); return; }
-      while (i < titles.length) {
-        var src = map[titles[i++]];
-        if (!fullState[src]) {
-          loadFullSrc(src, function () {});
-          idle(next, 900);
-          return;
-        }
-      }
-    }
-    idle(next, 1800);
   }
 
   function clearBody() {
@@ -981,15 +961,64 @@
     readerFoot.hidden = true;
   }
 
-  function renderArticleBody(paras) {
+  /* 把 paras[from…] 追加成 <p>，返回新的已渲染段数 */
+  function appendParas(list, from) {
     var frag = document.createDocumentFragment();
-    for (var i = 0; i < paras.length; i++) {
+    for (var i = from; i < list.length; i++) {
       var p = document.createElement('p');
-      p.textContent = paras[i];
+      p.textContent = list[i];
       frag.appendChild(p);
     }
-    clearBody();
     readerBody.appendChild(frag);
+    return list.length;
+  }
+
+  function renderArticleBody(paras) {
+    clearBody();
+    shownParas = appendParas(paras, 0);
+  }
+
+  var shownParas = 0;        /* 当前窗口已渲染到第几段 */
+  var streamSeq = 0;         /* 分段续载代号：换了文章 / 关了窗旧队列自动作废 */
+
+  function footDone(rec) {
+    if (readerOpen && readerBook === rec) {
+      readerFoot.hidden = false;
+      readerFoot.textContent = FULL_FOOT[rec.f.key] || '全文';
+    }
+  }
+
+  /* 大文章：第一片到就先显示，其余分片按顺序下载，边到边接在正文后面（只加载正在读的这篇） */
+  function streamParts(rec) {
+    var parts = fullSrcs(rec.f.key, rec.b.t) || [];
+    var token = ++streamSeq;
+    if (parts.length <= 1) return;
+    var k = 1;
+    (function next() {
+      if (token !== streamSeq) return;
+      if (k >= parts.length) { footDone(rec); return; }
+      var no = k;
+      if (readerOpen && readerBook === rec) {
+        readerFoot.hidden = false;
+        readerFoot.textContent = '正在载入全文 ' + no + ' / ' + (parts.length - 1) + ' …';
+      }
+      loadFullSrc(parts[k], function (ok) {
+        if (token !== streamSeq) return;
+        if (!ok) {
+          if (readerOpen && readerBook === rec) {
+            readerFoot.hidden = false;
+            readerFoot.textContent = '后续分段加载失败，重新打开本文可继续加载';
+          }
+          return;
+        }
+        if (readerOpen && readerBook === rec) {
+          var list = fullBody(rec.b) || [];
+          if (list.length > shownParas) shownParas = appendParas(list, shownParas);
+        }
+        k++;
+        next();
+      });
+    })();
   }
 
   /* 等弹窗动画起跑后再把大段正文放进 DOM，避免阻塞第一帧过渡 */
@@ -1006,6 +1035,7 @@
       renderArticleBody(body);
       readerFoot.hidden = false;
       readerFoot.textContent = FULL_FOOT[rec.f.key] || '全文';
+      streamParts(rec);                       /* 有大文章分片的话继续顺序加载 */
       /* 从托盘还原时回到最小化前的阅读进度 */
       if (scrollTop) {
         readerScroll.scrollTop = scrollTop;
@@ -1020,7 +1050,10 @@
 
   function startLoad(rec) {
     var f = rec.f, b = rec.b;
-    loadFullSrc(FULL_INDEX[f.key][b.t], function (ok) {
+    var parts = fullSrcs(f.key, b.t);
+    streamSeq++;
+    if (!parts || !parts.length) { if (readerOpen) showLoadError(rec); return; }
+    loadFullSrc(parts[0], function (ok) {
       if (readerBook !== rec) return;
       if (!ok || !fullBody(b)) { if (readerOpen) showLoadError(rec); return; }
       scheduleFill(rec);
@@ -1101,6 +1134,7 @@
     syncDockAway();
     try { readerPanel.focus({ preventScroll: true }); } catch (e) { readerPanel.focus(); }
 
+    streamSeq++;
     if (body && body.length) scheduleFill(rec);
     else startLoad(rec);
     armSettle();
@@ -1111,6 +1145,7 @@
     readerOpen = false;
     readerBook = null;
     readerRenderToken++;
+    streamSeq++;                 /* 关窗即停：不再为一个没在看的文章继续下载分段 */
     clearTimeout(readerSettleTimer);
     clearTimeout(miniTimer);
     clearTimeout(miniUiTimer);
@@ -1275,6 +1310,7 @@
     readerOpen = false;
     readerBook = null;
     readerRenderToken++;
+    streamSeq++;                 /* 最小化时暂停续载，还原后再接着加载 */
     readerMode = 'normal';
     root.classList.remove('reader-open');
 
@@ -1361,6 +1397,7 @@
     }, 290);
 
     try { readerPanel.focus({ preventScroll: true }); } catch (e) { readerPanel.focus(); }
+    streamSeq++;
     if (body && body.length) scheduleFill(rec, m.scrollTop || 0);
     else startLoad(rec);
     armSettle();
@@ -1407,7 +1444,8 @@
     if (!btn || !current) return;
     var b = current.books[parseInt(btn.getAttribute('data-read'), 10)];
     if (!b || !hasInSite(current, b) || fullBody(b)) return;
-    loadFullSrc(FULL_INDEX[current.key][b.t], function () {});
+    var srcs = fullSrcs(current.key, b.t);
+    if (srcs && srcs.length) loadFullSrc(srcs[0], function () {});
   }
   worksList.addEventListener('pointerover', warmFull, { passive: true });
   worksList.addEventListener('touchstart', warmFull, { passive: true });
@@ -1522,7 +1560,6 @@
     window.scrollTo(0, 0);
     dm.home = false;
     dmSync();
-    prefetchFigure(f);
   }
 
   /* ---------------- 隐藏彩蛋：点击版画 10 次弹出下载 ---------------- */
